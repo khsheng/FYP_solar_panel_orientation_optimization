@@ -9,3 +9,8 @@ seaborn
 xgboost
 scikit-learn
 pvlib
+torch
+gymnasium
+stable-baselines3
+tqdm
+rich

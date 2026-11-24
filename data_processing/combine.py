@@ -121,6 +121,7 @@ def main() -> None:
             ("experiment_processed.csv", "datetime_malaysia", "experiment"),
             ("CLP_2026_processed.csv", "malaysia_datetime", "CLP"),
             ("ARP_2026_processed.csv", "malaysia_datetime", "ARP"),
+            ("pvlib_data.csv", "Datetime", "pvlib"),
         ),
         output_filename="experiment_CLP_2026_combined.csv",
         report_filename="experiment_CLP_2026_unmatched_timestamps.csv",

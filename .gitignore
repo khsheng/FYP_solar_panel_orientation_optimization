@@ -6,3 +6,8 @@ data_collection/himawari8/config.txt
 
 # Trained model outputs
 model_training/irradiance_prediction/models/
+model_training/solar_penal_optimization/models/
+
+# Python bytecode
+__pycache__/
+*.pyc
