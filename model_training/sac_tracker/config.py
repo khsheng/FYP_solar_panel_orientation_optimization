@@ -201,6 +201,12 @@ class ObservationNormalizer:
 
     @classmethod
     def fit(cls, data: pd.DataFrame) -> "ObservationNormalizer":
+        """Fit normalization statistics on training data.
+
+        Missing values are expected to have been imputed upstream
+        (see data_processing/combine.py impute_numeric_columns).
+        Medians are retained as a safety fallback for transform().
+        """
         values = data.loc[:, STATE_COLUMNS].to_numpy(dtype=np.float64)
         medians = np.nanmedian(values, axis=0)
         missing_columns = [
@@ -214,9 +220,8 @@ class ObservationNormalizer:
                 f"{missing_columns}"
             )
 
-        filled = np.where(np.isnan(values), medians, values)
-        means = np.mean(filled, axis=0)
-        standard_deviations = np.std(filled, axis=0)
+        means = np.nanmean(values, axis=0)
+        standard_deviations = np.nanstd(values, axis=0)
         standard_deviations[standard_deviations < 1e-8] = 1.0
         return cls(medians, means, standard_deviations)
 

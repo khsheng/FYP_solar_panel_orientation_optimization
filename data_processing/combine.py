@@ -1,7 +1,11 @@
 """Join processed weather, satellite, and experiment datasets by datetime."""
 
-from pathlib import Path
+from __future__ import annotations
 
+from pathlib import Path
+from typing import Iterable
+
+import numpy as np
 import pandas as pd
 
 
@@ -34,6 +38,34 @@ def load_processed_csv(filename: str, datetime_column: str) -> pd.DataFrame:
     return data.sort_values("Datetime", kind="stable").reset_index(drop=True)
 
 
+def impute_numeric_columns(
+    data: pd.DataFrame, columns: Iterable[str] | None = None
+) -> tuple[pd.DataFrame, dict[str, float]]:
+    """Fill missing numeric values with column medians.
+
+    Returns the imputed DataFrame and a dict of {column: median} used.
+    """
+    if columns is None:
+        columns = data.select_dtypes(include="number").columns.tolist()
+
+    result = data.copy()
+    medians: dict[str, float] = {}
+    for column in columns:
+        if column not in result.columns:
+            continue
+        median = float(result[column].median())
+        if pd.notna(median):
+            missing_before = int(result[column].isna().sum())
+            result[column] = result[column].fillna(median)
+            medians[column] = median
+            if missing_before > 0:
+                print(
+                    f"  Imputed {missing_before:,} missing value(s) in "
+                    f"{column!r} with median {median:.4f}"
+                )
+    return result, medians
+
+
 def combine_on_datetime(
     sources: tuple[DatasetSource, ...],
     output_filename: str,
@@ -64,11 +96,9 @@ def combine_on_datetime(
 
     output_path = PROCESSED_DIR / "combined" / output_filename
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    combined_isna = combined[combined.isna().sum(axis=1) == 0]
-    print(
-        f"Writing {len(combined_isna):,} rows to {output_path} "
-    )
-    combined_isna.to_csv(output_path, index=False)
+
+    combined, _ = impute_numeric_columns(combined)
+    combined.to_csv(output_path, index=False)
 
     print(f"\n{' + '.join(filename for filename, _, _ in loaded_sources)}")
     for (filename, _, data), timestamps in zip(
