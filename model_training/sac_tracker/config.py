@@ -1,0 +1,240 @@
+"""Shared SAC tracker configuration and observation normalization."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+
+
+DEFAULT_DATA_PATH = (
+    PROJECT_ROOT
+    / "dataset"
+    / "processed"
+    / "combined"
+    / "experiment_CLP_2026_combined.csv"
+)
+
+
+DEFAULT_DNI_MODEL_PATH = (
+    PROJECT_ROOT
+    / "model_training"
+    / "irradiance_prediction"
+    / "models"
+    / "dni_xgb.json"
+)
+
+
+DEFAULT_DHI_MODEL_PATH = (
+    PROJECT_ROOT
+    / "model_training"
+    / "irradiance_prediction"
+    / "models"
+    / "dhi_xgb.json"
+)
+
+
+DEFAULT_OUTPUT_DIR = (
+    Path(__file__).resolve().parents[1] / "models" / "sac_tracker"
+)
+
+DEFAULT_START_TIME = time(10, 0)
+DEFAULT_END_TIME = time(16, 0)
+DEFAULT_TEST_FRACTION = 0.2
+DEFAULT_TIMESTEPS = 10_000
+DEFAULT_LEARNING_RATE = 3e-4
+DEFAULT_BUFFER_SIZE = 10_000
+DEFAULT_LEARNING_STARTS = 1_000
+DEFAULT_BATCH_SIZE = 256
+DEFAULT_TAU = 0.005
+DEFAULT_GAMMA = 0.99
+DEFAULT_SEED = 42
+DEFAULT_DEVICE = "auto"
+DEFAULT_PROGRESS_BAR = False
+DEFAULT_DNI_COLUMN: str | None = None
+DEFAULT_DHI_COLUMN: str | None = None
+DEFAULT_GHI_COLUMN: str | None = None
+DEFAULT_ALLOW_CLEAR_SKY_FALLBACK = False
+
+DEFAULT_INTERVAL_MINUTES = 10
+DEFAULT_INITIAL_AZIMUTH = 90.0
+DEFAULT_INITIAL_TILT = 45.0
+DEFAULT_AZIMUTH_MIN = 0.0
+DEFAULT_AZIMUTH_MAX = 360.0
+DEFAULT_TILT_MIN = 0.0
+DEFAULT_TILT_MAX = 90.0
+DEFAULT_MAX_AZIMUTH_CHANGE = 30.0
+DEFAULT_MAX_TILT_CHANGE = 15.0
+DEFAULT_GROUND_ALBEDO = 0.2
+DEFAULT_REWARD_SCALE = 1.0
+DEFAULT_PDC0_W = 240.0
+DEFAULT_GAMMA_PDC = -0.0043
+DEFAULT_REFERENCE_TEMPERATURE_C = 25.0
+DEFAULT_NOCT_C = 45.0
+DEFAULT_ROSS_IRRADIANCE_REFERENCE_W_M2 = 800.0
+
+
+TIMEZONE = "Asia/Kuala_Lumpur"
+
+
+STATE_COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
+    "cth_km": ("CTH", "CLTH", "cloud_top_height"),
+    "cot": ("COT", "CLOT", "cloud_optical_thickness"),
+    "cer": ("CER", "CLER_23", "cloud_effective_radius"),
+    "cloud_type": ("CLTYPE", "Cloud Type", "cloud_type"),
+    "aot": ("AOT", "aerosol_optical_thickness"),
+    "pv_voltage": ("voltage", "PV Voltage", "pv_voltage"),
+    "pv_current": ("current", "PV Current", "pv_current"),
+    "pv_power": ("power", "PV Power", "pv_power"),
+    "ambient_temperature": ("temp", "Temperature", "ambient_temperature"),
+    "relative_humidity": ("hum", "Relative Humidity", "relative_humidity"),
+    "ldr_north": ("ldr1", "LDR North", "ldr_north"),
+    "ldr_south": ("ldr2", "LDR South", "ldr_south"),
+    "ldr_east": ("ldr3", "LDR East", "ldr_east"),
+    "ldr_west": ("ldr4", "LDR West", "ldr_west"),
+    "solar_azimuth": ("Az sun", "Solar Azimuth", "solar_azimuth"),
+    "solar_altitude": ("Alt sun", "Solar Altitude", "solar_altitude"),
+}
+
+
+IRRADIANCE_STATE_COLUMNS = ("irradiance_dni", "irradiance_dhi")
+
+
+STATE_COLUMNS = (*STATE_COLUMN_ALIASES, *IRRADIANCE_STATE_COLUMNS)
+
+
+PANEL_STATE_COLUMNS = ("panel_azimuth", "panel_tilt")
+
+
+IOT_STATE_COLUMNS = (
+    "pv_voltage",
+    "pv_current",
+    "pv_power",
+    "ambient_temperature",
+    "relative_humidity",
+    "ldr_north",
+    "ldr_south",
+    "ldr_east",
+    "ldr_west",
+)
+
+
+CLEAR_SKY_COLUMN_ALIASES = {
+    "dni": ("DNI clear", "Clearsky DNI", "clear_sky_dni"),
+    "dhi": ("DHI clear", "Clearsky DHI", "clear_sky_dhi"),
+    "ghi": ("GHI clear", "Clearsky GHI", "clear_sky_ghi"),
+}
+
+
+XGBOOST_FEATURE_ALIASES: dict[str, tuple[str, ...]] = {
+    "temperature": ("Temperature", "temp", "ambient_temperature"),
+    "clearsky dhi": ("Clearsky DHI", "DHI clear", "clear_sky_dhi"),
+    "clearsky dni": ("Clearsky DNI", "DNI clear", "clear_sky_dni"),
+    "clearsky ghi": ("Clearsky GHI", "GHI clear", "clear_sky_ghi"),
+    "relative humidity": ("Relative Humidity", "hum", "relative_humidity"),
+    "solar zenith angle": ("Solar Zenith Angle", "solar_zenith"),
+    "solar azimuth angle": ("Solar Azimuth Angle", "Az sun", "solar_azimuth"),
+    "clot": ("CLOT",),
+    "clth": ("CLTH",),
+    "cler_23": ("CLER_23",),
+    "cltype": ("CLTYPE",),
+    "aot": ("AOT",),
+}
+
+
+@dataclass(frozen=True)
+class TrackerConfig:
+    """Mechanical, temporal, and PV module parameters."""
+
+    interval_minutes: int = DEFAULT_INTERVAL_MINUTES
+    initial_azimuth: float = DEFAULT_INITIAL_AZIMUTH
+    initial_tilt: float = DEFAULT_INITIAL_TILT
+    azimuth_min: float = DEFAULT_AZIMUTH_MIN
+    azimuth_max: float = DEFAULT_AZIMUTH_MAX
+    tilt_min: float = DEFAULT_TILT_MIN
+    tilt_max: float = DEFAULT_TILT_MAX
+    max_azimuth_change: float = DEFAULT_MAX_AZIMUTH_CHANGE
+    max_tilt_change: float = DEFAULT_MAX_TILT_CHANGE
+    ground_albedo: float = DEFAULT_GROUND_ALBEDO
+    reward_scale: float = DEFAULT_REWARD_SCALE
+    pdc0_w: float = DEFAULT_PDC0_W
+    gamma_pdc: float = DEFAULT_GAMMA_PDC
+    reference_temperature_c: float = DEFAULT_REFERENCE_TEMPERATURE_C
+    noct_c: float = DEFAULT_NOCT_C
+    # NOCT is measured at the standard 800 W/m2 reference irradiance.
+    ross_irradiance_reference_w_m2: float = (
+        DEFAULT_ROSS_IRRADIANCE_REFERENCE_W_M2
+    )
+
+    def validate(self) -> None:
+        if self.interval_minutes <= 0:
+            raise ValueError("interval_minutes must be positive.")
+        if self.azimuth_min >= self.azimuth_max:
+            raise ValueError("azimuth_min must be smaller than azimuth_max.")
+        if self.tilt_min >= self.tilt_max:
+            raise ValueError("tilt_min must be smaller than tilt_max.")
+        if not self.azimuth_min <= self.initial_azimuth <= self.azimuth_max:
+            raise ValueError("initial_azimuth is outside its mechanical limits.")
+        if not self.tilt_min <= self.initial_tilt <= self.tilt_max:
+            raise ValueError("initial_tilt is outside its mechanical limits.")
+        if self.max_azimuth_change <= 0 or self.max_tilt_change <= 0:
+            raise ValueError("Maximum action changes must be positive.")
+        if self.reward_scale <= 0:
+            raise ValueError("reward_scale must be positive.")
+        if self.ross_irradiance_reference_w_m2 <= 0:
+            raise ValueError("Ross irradiance reference must be positive.")
+
+
+@dataclass(frozen=True)
+class ObservationNormalizer:
+    """Training-only median imputation and z-score normalization."""
+
+    medians: np.ndarray
+    means: np.ndarray
+    standard_deviations: np.ndarray
+
+    @classmethod
+    def fit(cls, data: pd.DataFrame) -> "ObservationNormalizer":
+        values = data.loc[:, STATE_COLUMNS].to_numpy(dtype=np.float64)
+        medians = np.nanmedian(values, axis=0)
+        missing_columns = [
+            STATE_COLUMNS[index]
+            for index, value in enumerate(medians)
+            if not np.isfinite(value)
+        ]
+        if missing_columns:
+            raise ValueError(
+                "Training data has no usable values for state columns: "
+                f"{missing_columns}"
+            )
+
+        filled = np.where(np.isnan(values), medians, values)
+        means = np.mean(filled, axis=0)
+        standard_deviations = np.std(filled, axis=0)
+        standard_deviations[standard_deviations < 1e-8] = 1.0
+        return cls(medians, means, standard_deviations)
+
+    def transform(self, values: np.ndarray) -> np.ndarray:
+        values = np.asarray(values, dtype=np.float64)
+        filled = np.where(np.isnan(values), self.medians, values)
+        return ((filled - self.means) / self.standard_deviations).astype(
+            np.float32
+        )
+
+    def value_or_median(self, column: str, value: float) -> float:
+        if np.isfinite(value):
+            return float(value)
+        return float(self.medians[STATE_COLUMNS.index(column)])
+
+    def to_dict(self) -> dict[str, list[float]]:
+        return {
+            "medians": self.medians.tolist(),
+            "means": self.means.tolist(),
+            "standard_deviations": self.standard_deviations.tolist(),
+        }

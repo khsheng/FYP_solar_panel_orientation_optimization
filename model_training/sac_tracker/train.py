@@ -1,0 +1,191 @@
+"""SAC training orchestration and executable entry point."""
+
+from __future__ import annotations
+
+import json
+import random
+import sys
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+if __package__:
+    from . import config as settings
+    from .data import (
+        chronological_day_split,
+        load_tracker_data,
+    )
+    from .environment import SolarTrackingEnv
+    from .evaluation import evaluate_baselines, evaluate_sac, summarize_evaluation
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from model_training.sac_tracker import config as settings
+    from model_training.sac_tracker.data import (
+        chronological_day_split,
+        load_tracker_data,
+    )
+    from model_training.sac_tracker.environment import SolarTrackingEnv
+    from model_training.sac_tracker.evaluation import (
+        evaluate_baselines,
+        evaluate_sac,
+        summarize_evaluation,
+    )
+
+
+def _load_stable_baselines() -> tuple[Any, Any]:
+    try:
+        from stable_baselines3 import SAC
+        from stable_baselines3.common.env_checker import check_env
+    except ModuleNotFoundError as error:
+        raise ModuleNotFoundError(
+            "stable-baselines3 is required to train SAC. "
+            "Install the packages in requirement.txt."
+        ) from error
+    return SAC, check_env
+
+
+def train_and_evaluate() -> None:
+    """Execute data loading, SAC training, and holdout comparison."""
+    config = settings.TrackerConfig()
+    config.validate()
+    data, resolved_columns = load_tracker_data(
+        settings.DEFAULT_DATA_PATH,
+        dni_model_path=settings.DEFAULT_DNI_MODEL_PATH,
+        dhi_model_path=settings.DEFAULT_DHI_MODEL_PATH,
+        dni_column=settings.DEFAULT_DNI_COLUMN,
+        dhi_column=settings.DEFAULT_DHI_COLUMN,
+        ghi_column=settings.DEFAULT_GHI_COLUMN,
+        allow_clear_sky_fallback=settings.DEFAULT_ALLOW_CLEAR_SKY_FALLBACK,
+        start_time=settings.DEFAULT_START_TIME,
+        end_time=settings.DEFAULT_END_TIME,
+    )
+
+    train_data, test_data = chronological_day_split(
+        data, settings.DEFAULT_TEST_FRACTION
+    )
+    normalizer = settings.ObservationNormalizer.fit(train_data)
+
+    random.seed(settings.DEFAULT_SEED)
+    np.random.seed(settings.DEFAULT_SEED)
+    train_environment = SolarTrackingEnv(train_data, normalizer, config)
+    evaluation_environment = SolarTrackingEnv(test_data, normalizer, config)
+
+    SAC, check_env = _load_stable_baselines()
+    check_env(train_environment, warn=True)
+    model = SAC(
+        "MlpPolicy",
+        train_environment,
+        learning_rate=settings.DEFAULT_LEARNING_RATE,
+        buffer_size=settings.DEFAULT_BUFFER_SIZE,
+        learning_starts=min(
+            settings.DEFAULT_LEARNING_STARTS,
+            max(settings.DEFAULT_TIMESTEPS - 1, 0),
+        ),
+        batch_size=settings.DEFAULT_BATCH_SIZE,
+        tau=settings.DEFAULT_TAU,
+        gamma=settings.DEFAULT_GAMMA,
+        train_freq=(1, "step"),
+        gradient_steps=1,
+        ent_coef="auto",
+        policy_kwargs={"net_arch": [256, 256]},
+        seed=settings.DEFAULT_SEED,
+        device=settings.DEFAULT_DEVICE,
+        verbose=1,
+    )
+
+    print(f"Dataset: {settings.DEFAULT_DATA_PATH}")
+    print(
+        f"Rows: {len(data):,} ({len(train_data):,} train, "
+        f"{len(test_data):,} test)"
+    )
+    print(
+        f"Dates: {train_data['date'].min()} to {test_data['date'].max()} "
+        f"({train_data['date'].nunique()} train days, "
+        f"{test_data['date'].nunique()} test days)"
+    )
+    print(
+        f"Observation: {len(settings.STATE_COLUMNS)} exogenous + 2 panel = "
+        f"{train_environment.observation_space.shape[0]} values"
+    )
+    print(
+        f"Reward irradiance columns: DNI={resolved_columns['reward_dni']}, "
+        f"DHI={resolved_columns['reward_dhi']}, "
+        f"GHI={resolved_columns.get('reward_ghi', 'derived from DNI/DHI')}"
+    )
+    model.learn(
+        total_timesteps=settings.DEFAULT_TIMESTEPS,
+        progress_bar=settings.DEFAULT_PROGRESS_BAR,
+    )
+
+    settings.DEFAULT_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    model_path = settings.DEFAULT_OUTPUT_DIR / "sac_solar_tracker"
+    model.save(model_path)
+
+    sac_trajectory = evaluate_sac(model, evaluation_environment)
+    baseline_trajectories = evaluate_baselines(test_data, normalizer, config)
+    trajectories = pd.concat(
+        [sac_trajectory, baseline_trajectories], ignore_index=True
+    )
+    summary = summarize_evaluation(trajectories, config.interval_minutes)
+
+    trajectory_path = settings.DEFAULT_OUTPUT_DIR / "evaluation_trajectories.csv"
+    metrics_path = settings.DEFAULT_OUTPUT_DIR / "evaluation_metrics.csv"
+    metadata_path = settings.DEFAULT_OUTPUT_DIR / "training_metadata.json"
+    trajectories.to_csv(trajectory_path, index=False)
+    summary.to_csv(metrics_path, index=False)
+    metadata = {
+        "data_path": str(settings.DEFAULT_DATA_PATH.resolve()),
+        "state_columns": list(settings.STATE_COLUMNS),
+        "panel_state_columns": list(settings.PANEL_STATE_COLUMNS),
+        "resolved_input_columns": resolved_columns,
+        "tracker_config": asdict(config),
+        "normalizer": normalizer.to_dict(),
+        "state_missing_fractions": {
+            column: float(fraction)
+            for column, fraction in data.loc[
+                :, settings.STATE_COLUMNS
+            ].isna().mean().items()
+        },
+        "train_start": train_data["timestamp"].iloc[0].isoformat(),
+        "train_end": train_data["timestamp"].iloc[-1].isoformat(),
+        "test_start": test_data["timestamp"].iloc[0].isoformat(),
+        "test_end": test_data["timestamp"].iloc[-1].isoformat(),
+        "sac_hyperparameters": {
+            "timesteps": settings.DEFAULT_TIMESTEPS,
+            "learning_rate": settings.DEFAULT_LEARNING_RATE,
+            "buffer_size": settings.DEFAULT_BUFFER_SIZE,
+            "learning_starts": settings.DEFAULT_LEARNING_STARTS,
+            "batch_size": settings.DEFAULT_BATCH_SIZE,
+            "tau": settings.DEFAULT_TAU,
+            "gamma": settings.DEFAULT_GAMMA,
+            "seed": settings.DEFAULT_SEED,
+        },
+    }
+    metadata_path.write_text(
+        json.dumps(metadata, indent=2), encoding="utf-8"
+    )
+
+    print("\nEvaluation metrics")
+    print(summary.to_string(index=False, float_format=lambda value: f"{value:.3f}"))
+    print(f"\nSaved SAC model: {model_path}.zip")
+    print(f"Saved trajectories: {trajectory_path}")
+    print(f"Saved metrics: {metrics_path}")
+    print(f"Saved metadata: {metadata_path}")
+
+
+def main() -> None:
+    if len(sys.argv) > 1:
+        raise SystemExit(
+            "This training script uses constants from sac_tracker.config; "
+            "it does not accept command-line options."
+        )
+    if settings.DEFAULT_TIMESTEPS <= 0:
+        raise ValueError("timesteps must be positive.")
+    train_and_evaluate()
+
+
+if __name__ == "__main__":
+    main()

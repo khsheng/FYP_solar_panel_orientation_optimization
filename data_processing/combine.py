@@ -37,9 +37,8 @@ def load_processed_csv(filename: str, datetime_column: str) -> pd.DataFrame:
 def combine_on_datetime(
     sources: tuple[DatasetSource, ...],
     output_filename: str,
-    report_filename: str,
 ) -> None:
-    """Write an exact inner join and report timestamps not shared by all inputs."""
+    """Write an exact inner join of the input datasets."""
     if len(sources) < 2:
         raise ValueError("At least two datasets are required for a datetime join.")
 
@@ -65,32 +64,11 @@ def combine_on_datetime(
 
     output_path = PROCESSED_DIR / "combined" / output_filename
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    combined.to_csv(output_path, index=False)
-
-    unmatched_rows = []
-    for index, (filename, _, _) in enumerate(loaded_sources):
-        other_timestamp_sets = [
-            timestamps
-            for other_index, timestamps in enumerate(timestamp_sets)
-            if other_index != index
-        ]
-        timestamps_missing_from_others = sorted(
-            timestamp_sets[index] - set.intersection(*other_timestamp_sets)
-        )
-        unmatched_rows.extend(
-            {
-                "Datetime": timestamp,
-                "dataset_without_match": filename,
-            }
-            for timestamp in timestamps_missing_from_others
-        )
-
-    unmatched_report = pd.DataFrame(
-        unmatched_rows,
-        columns=["Datetime", "dataset_without_match"],
+    combined_isna = combined[combined.isna().sum(axis=1) == 0]
+    print(
+        f"Writing {len(combined_isna):,} rows to {output_path} "
     )
-    report_path = PROCESSED_DIR / "combined" / report_filename
-    unmatched_report.to_csv(report_path, index=False)
+    combined_isna.to_csv(output_path, index=False)
 
     print(f"\n{' + '.join(filename for filename, _, _ in loaded_sources)}")
     for (filename, _, data), timestamps in zip(
@@ -103,7 +81,6 @@ def combine_on_datetime(
         )
     print(f"  Matched timestamps: {len(matched_timestamps):,}")
     print(f"  Combined data: {output_path}")
-    print(f"  Unmatched timestamp report: {report_path}")
 
 
 def main() -> None:
@@ -114,7 +91,13 @@ def main() -> None:
             ("ARP_2016_2020_processed.csv", "malaysia_datetime", "ARP"),
         ),
         output_filename="NSRDB_CLP_2016_2020_combined.csv",
-        report_filename="NSRDB_CLP_2016_2020_unmatched_timestamps.csv",
+    )
+    combine_on_datetime(
+        sources=(
+            ("NSRDB_processed.csv", "Datetime", "NSRDB"),
+            ("CLP_2016_2020_processed.csv", "malaysia_datetime", "CLP"),
+        ),
+        output_filename="NSRDB_CLP_2016_2020_withoutARP_combined.csv",
     )
     combine_on_datetime(
         sources=(
@@ -124,7 +107,14 @@ def main() -> None:
             ("pvlib_data.csv", "Datetime", "pvlib"),
         ),
         output_filename="experiment_CLP_2026_combined.csv",
-        report_filename="experiment_CLP_2026_unmatched_timestamps.csv",
+    )
+    combine_on_datetime(
+        sources=(
+            ("experiment_processed.csv", "datetime_malaysia", "experiment"),
+            ("CLP_2026_processed.csv", "malaysia_datetime", "CLP"),
+            ("pvlib_data.csv", "Datetime", "pvlib"),
+        ),
+        output_filename="experiment_CLP_2026_withoutARP_combined.csv",
     )
 
 
