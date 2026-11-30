@@ -100,19 +100,23 @@ def calculate_poa_components(
 def calculate_pv_output(
     gti_w_m2: float, ambient_temperature_c: float, config: TrackerConfig
 ) -> tuple[float, float]:
-    """Return Ross cell temperature and non-negative PVWatts DC power."""
-    cell_temperature = ambient_temperature_c + (
-        gti_w_m2 / config.ross_irradiance_reference_w_m2
-    ) * (config.noct_c - 20.0)
-    dc_power = (
-        (gti_w_m2 / 1000.0)
-        * config.pdc0_w
-        * (
-            1.0
-            + config.gamma_pdc
-            * (cell_temperature - config.reference_temperature_c)
-        )
+    """Return Ross cell temperature and PVWatts DC power."""
+    pvlib = _load_pvlib()
+
+    cell_temperature = pvlib.temperature.ross(
+        poa_global=gti_w_m2,
+        temp_air=ambient_temperature_c,
+        noct=config.noct_c,
     )
+
+    dc_power = pvlib.pvsystem.pvwatts_dc(
+        effective_irradiance=gti_w_m2,
+        temp_cell=cell_temperature,
+        pdc0=config.pdc0_w,
+        gamma_pdc=config.gamma_pdc,
+        temp_ref=config.reference_temperature_c,
+    )
+
     return float(cell_temperature), max(float(dc_power), 0.0)
 
 

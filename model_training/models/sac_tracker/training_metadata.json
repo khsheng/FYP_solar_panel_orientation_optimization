@@ -64,7 +64,7 @@
     "ground_albedo": 0.2,
     "reward_scale": 1.0,
     "pdc0_w": 240.0,
-    "gamma_pdc": -0.0043,
+    "gamma_pdc": -0.0045,
     "reference_temperature_c": 25.0,
     "noct_c": 45.0,
     "ross_irradiance_reference_w_m2": 800.0

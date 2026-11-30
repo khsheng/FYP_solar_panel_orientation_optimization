@@ -160,7 +160,6 @@ def summarize_evaluation(
     trajectories: pd.DataFrame, interval_minutes: int
 ) -> pd.DataFrame:
     """Calculate energy gain and actuator movement metrics by strategy."""
-    interval_hours = interval_minutes / 60.0
     rows: list[dict[str, Any]] = []
     for strategy, group in trajectories.groupby("strategy", sort=False):
         day_count = int(group["date"].nunique())
@@ -171,9 +170,8 @@ def summarize_evaluation(
                 "evaluation_days": day_count,
                 "samples": len(group),
                 "mean_gti_w_m2": float(group["gti_w_m2"].mean()),
-                "total_dc_energy_wh": float(
-                    group["dc_power_w"].sum() * interval_hours
-                ),
+                "total_dc_power_w": float(group["dc_power_w"].sum()),
+                "mean_dc_power_w": float(group["dc_power_w"].mean()),
                 "total_actuator_movement_deg": total_movement,
                 "actuator_movement_deg_per_day": (
                     total_movement / day_count if day_count else np.nan
@@ -185,10 +183,10 @@ def summarize_evaluation(
     fixed_rows = summary.loc[summary["strategy"] == "Fixed horizontal"]
     if fixed_rows.empty:
         raise ValueError("Fixed-horizontal results are required for energy gain.")
-    fixed_energy = float(fixed_rows.iloc[0]["total_dc_energy_wh"])
-    if fixed_energy > 0:
+    fixed_power = float(fixed_rows.iloc[0]["total_dc_power_w"])
+    if fixed_power > 0:
         summary["energy_gain_vs_fixed_percent"] = (
-            (summary["total_dc_energy_wh"] - fixed_energy) / fixed_energy * 100.0
+            (summary["total_dc_power_w"] - fixed_power) / fixed_power * 100.0
         )
     else:
         summary["energy_gain_vs_fixed_percent"] = np.nan

@@ -18,7 +18,7 @@ DEFAULT_DATA_PATH = (
     / "dataset"
     / "processed"
     / "combined"
-    / "experiment_CLP_2026_combined.csv"
+    / "experiment_CLP_2026_withoutARP_combined.csv"
 )
 
 
@@ -74,7 +74,7 @@ DEFAULT_MAX_TILT_CHANGE = 15.0
 DEFAULT_GROUND_ALBEDO = 0.2
 DEFAULT_REWARD_SCALE = 1.0
 DEFAULT_PDC0_W = 240.0
-DEFAULT_GAMMA_PDC = -0.0043
+DEFAULT_GAMMA_PDC = -0.0045
 DEFAULT_REFERENCE_TEMPERATURE_C = 25.0
 DEFAULT_NOCT_C = 45.0
 DEFAULT_ROSS_IRRADIANCE_REFERENCE_W_M2 = 800.0
@@ -88,7 +88,6 @@ STATE_COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
     "cot": ("COT", "CLOT", "cloud_optical_thickness"),
     "cer": ("CER", "CLER_23", "cloud_effective_radius"),
     "cloud_type": ("CLTYPE", "Cloud Type", "cloud_type"),
-    "aot": ("AOT", "aerosol_optical_thickness"),
     "pv_voltage": ("voltage", "PV Voltage", "pv_voltage"),
     "pv_current": ("current", "PV Current", "pv_current"),
     "pv_power": ("power", "PV Power", "pv_power"),
@@ -144,7 +143,6 @@ XGBOOST_FEATURE_ALIASES: dict[str, tuple[str, ...]] = {
     "clth": ("CLTH",),
     "cler_23": ("CLER_23",),
     "cltype": ("CLTYPE",),
-    "aot": ("AOT",),
 }
 
 
