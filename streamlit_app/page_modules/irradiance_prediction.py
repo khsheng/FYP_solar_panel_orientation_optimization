@@ -154,51 +154,52 @@ def _render_prediction_results(
             st.divider()
 
             st.markdown("### Clear Sky vs Predicted Irradiance")
-            fig = go.Figure()
-            fig.add_trace(
-                go.Bar(
-                    name="Clear Sky DNI",
-                    x=["DNI"],
-                    y=[pvlib_result["clearsky_dni"]],
-                    marker_color="#1f77b4",
+            chart_cols = st.columns(2)
+            with chart_cols[0]:
+                fig = go.Figure(
+                    go.Bar(
+                        x=["Clear Sky", "Predicted"],
+                        y=[pvlib_result["clearsky_dni"], predicted_dni],
+                        marker_color=["#1f77b4", "#ff7f0e"],
+                        text=[
+                            f"{pvlib_result['clearsky_dni']:.1f}",
+                            f"{predicted_dni:.1f}",
+                        ],
+                        textposition="outside",
+                    )
                 )
-            )
-            fig.add_trace(
-                go.Bar(
-                    name="Predicted DNI",
-                    x=["DNI"],
-                    y=[predicted_dni],
-                    marker_color="#ff7f0e",
+                fig.update_layout(
+                    title="DNI: Clear Sky vs Predicted",
+                    xaxis_title="Source",
+                    yaxis_title="DNI (W/m\u00b2)",
+                    height=400,
+                    template="plotly_white",
+                    margin=dict(l=60, r=20, t=60, b=60),
                 )
-            )
-            fig.add_trace(
-                go.Bar(
-                    name="Clear Sky DHI",
-                    x=["DHI"],
-                    y=[pvlib_result["clearsky_dhi"]],
-                    marker_color="#1f77b4",
-                    showlegend=False,
+                st.plotly_chart(fig, use_container_width=True)
+
+            with chart_cols[1]:
+                fig = go.Figure(
+                    go.Bar(
+                        x=["Clear Sky", "Predicted"],
+                        y=[pvlib_result["clearsky_dhi"], predicted_dhi],
+                        marker_color=["#1f77b4", "#ff7f0e"],
+                        text=[
+                            f"{pvlib_result['clearsky_dhi']:.1f}",
+                            f"{predicted_dhi:.1f}",
+                        ],
+                        textposition="outside",
+                    )
                 )
-            )
-            fig.add_trace(
-                go.Bar(
-                    name="Predicted DHI",
-                    x=["DHI"],
-                    y=[predicted_dhi],
-                    marker_color="#ff7f0e",
-                    showlegend=False,
+                fig.update_layout(
+                    title="DHI: Clear Sky vs Predicted",
+                    xaxis_title="Source",
+                    yaxis_title="DHI (W/m\u00b2)",
+                    height=400,
+                    template="plotly_white",
+                    margin=dict(l=60, r=20, t=60, b=60),
                 )
-            )
-            fig.update_layout(
-                title="Clear Sky vs Predicted Irradiance (W/m\u00b2)",
-                xaxis_title="Irradiance Component",
-                yaxis_title="Irradiance (W/m\u00b2)",
-                height=400,
-                template="plotly_white",
-                barmode="group",
-                margin=dict(l=60, r=20, t=60, b=60),
-            )
-            st.plotly_chart(fig, use_container_width=True)
+                st.plotly_chart(fig, use_container_width=True)
 
         except Exception as exc:
             st.error(f"Prediction failed: {exc}")

@@ -26,20 +26,45 @@ MODEL_TRAINING_DIR = PROJECT_ROOT / "model_training"
 IRRADIANCE_MODEL_DIR = (
     MODEL_TRAINING_DIR / "irradiance_prediction" / "models"
 )
-DNI_XGB_PATH = IRRADIANCE_MODEL_DIR / "dni_xgb.json"
-DHI_XGB_PATH = IRRADIANCE_MODEL_DIR / "dhi_xgb.json"
-RF_MODEL_PATH = IRRADIANCE_MODEL_DIR / "random_forest_irradiance.joblib"
-ANN_MODEL_PATH = IRRADIANCE_MODEL_DIR / "ann_irradiance.joblib"
+# Models are grouped by their source dataset stem.
+DATASET_STEM = "NSRDB_CLP_2016_2020_withoutARP_combined"
+DNI_XGB_PATH = IRRADIANCE_MODEL_DIR / DATASET_STEM / "dni_xgb.json"
+DHI_XGB_PATH = IRRADIANCE_MODEL_DIR / DATASET_STEM / "dhi_xgb.json"
+RF_MODEL_PATH = IRRADIANCE_MODEL_DIR / DATASET_STEM / "random_forest_irradiance.joblib"
+ANN_MODEL_PATH = IRRADIANCE_MODEL_DIR / DATASET_STEM / "ann_irradiance.joblib"
 
 SAC_MODEL_DIR = MODEL_TRAINING_DIR / "models" / "sac_tracker"
 # Sin/cos azimuth-encoded SAC model (trained separately). The previous
-# linear-azimuth model (sac_solar_tracker.zip) is kept as a backup.
-SAC_MODEL_PATH = SAC_MODEL_DIR / "sac_solar_tracker_sincos.zip"
-SAC_METADATA_PATH = SAC_MODEL_DIR / "training_metadata_sincos.json"
+# linear-azimuth model (sac_solar_tracker.zip) is kept as a backup. Output
+# names follow the dataset stem used by sac_tracker/train.py.
+SAC_DATASET_STEM = "experiment_CLP_2026_withoutARP_combined"
 
-# --- Evaluation results ---
-EVAL_TRAJECTORIES_PATH = SAC_MODEL_DIR / "evaluation_trajectories_sincos.csv"
-EVAL_METRICS_PATH = SAC_MODEL_DIR / "evaluation_metrics_sincos.csv"
+
+def _sac_artifact_paths(suffix: str) -> dict[str, Path]:
+    return {
+        "model": SAC_MODEL_DIR / f"sac_solar_tracker_{SAC_DATASET_STEM}.zip",
+        "metadata": SAC_MODEL_DIR
+        / f"training_metadata_{SAC_DATASET_STEM}{suffix}.json",
+        "trajectories": SAC_MODEL_DIR
+        / f"evaluation_trajectories_{SAC_DATASET_STEM}{suffix}.csv",
+        "metrics": SAC_MODEL_DIR
+        / f"evaluation_metrics_{SAC_DATASET_STEM}{suffix}.csv",
+    }
+
+
+_sincos_artifacts = _sac_artifact_paths("_sincos")
+_legacy_artifacts = _sac_artifact_paths("")
+if all(path.is_file() for path in _sincos_artifacts.values()):
+    _active_sac_artifacts = _sincos_artifacts
+elif all(path.is_file() for path in _legacy_artifacts.values()):
+    _active_sac_artifacts = _legacy_artifacts
+else:
+    _active_sac_artifacts = _sincos_artifacts
+
+SAC_MODEL_PATH = _active_sac_artifacts["model"]
+SAC_METADATA_PATH = _active_sac_artifacts["metadata"]
+EVAL_TRAJECTORIES_PATH = _active_sac_artifacts["trajectories"]
+EVAL_METRICS_PATH = _active_sac_artifacts["metrics"]
 
 # --- Tracker config defaults (from sac_tracker.config) ---
 DEFAULT_INITIAL_AZIMUTH = 90.0

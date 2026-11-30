@@ -25,11 +25,14 @@ DEFAULT_DATA_PATH = (
 DEFAULT_DATASET_DIR = DEFAULT_DATA_PATH.parent
 
 
+# XGBoost irradiance models live under models/<source dataset stem>/.
+DEFAULT_XGB_DATASET_STEM = "NSRDB_CLP_2016_2020_withoutARP_combined"
 DEFAULT_DNI_MODEL_PATH = (
     PROJECT_ROOT
     / "model_training"
     / "irradiance_prediction"
     / "models"
+    / DEFAULT_XGB_DATASET_STEM
     / "dni_xgb.json"
 )
 
@@ -39,6 +42,7 @@ DEFAULT_DHI_MODEL_PATH = (
     / "model_training"
     / "irradiance_prediction"
     / "models"
+    / DEFAULT_XGB_DATASET_STEM
     / "dhi_xgb.json"
 )
 

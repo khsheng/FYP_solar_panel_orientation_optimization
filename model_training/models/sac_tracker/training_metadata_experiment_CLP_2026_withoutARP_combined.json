@@ -1,5 +1,8 @@
 {
   "data_path": "C:\\FYP\\coding\\dataset\\processed\\combined\\experiment_CLP_2026_combined.csv",
+  "dni_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\dni_xgb.json",
+  "dhi_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\dhi_xgb.json",
+  "irradiance_source": "xgboost_prediction",
   "state_columns": [
     "cth_km",
     "cot",
@@ -24,6 +27,13 @@
     "panel_azimuth",
     "panel_tilt"
   ],
+  "panel_azimuth_encoding": "sin_cos",
+  "panel_observation_features": [
+    "panel_azimuth_sin",
+    "panel_azimuth_cos",
+    "panel_tilt"
+  ],
+  "observation_dimension": 21,
   "resolved_input_columns": {
     "timestamp": "Datetime",
     "cth_km": "CLTH",
@@ -46,7 +56,7 @@
     "dhi_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\dhi_xgb.json",
     "reward_dni": "XGBoost (dni_xgb.json)",
     "reward_dhi": "XGBoost (dhi_xgb.json)",
-    "xgboost_feature_sources": "{\"AOT\": \"AOT\", \"CLER_23\": \"CLER_23\", \"CLOT\": \"CLOT\", \"CLTH\": \"CLTH\", \"CLTYPE\": \"CLTYPE\", \"Clearsky DHI\": \"DHI clear\", \"Clearsky DNI\": \"DNI clear\", \"Clearsky GHI\": \"GHI clear\", \"Relative Humidity\": \"hum\", \"Solar Azimuth Angle\": \"Az sun\", \"Solar Zenith Angle\": \"90 - Alt sun\", \"Temperature\": \"temp\"}",
+    "xgboost_feature_sources": "{\"dhi\": \"{\\\"CLER_23\\\": \\\"CLER_23\\\", \\\"CLOT\\\": \\\"CLOT\\\", \\\"CLTH\\\": \\\"CLTH\\\", \\\"CLTYPE\\\": \\\"CLTYPE\\\", \\\"Clearsky DHI\\\": \\\"DHI clear\\\", \\\"Clearsky DNI\\\": \\\"DNI clear\\\", \\\"Clearsky GHI\\\": \\\"GHI clear\\\", \\\"Relative Humidity\\\": \\\"hum\\\", \\\"Solar Azimuth Angle\\\": \\\"Az sun\\\", \\\"Solar Zenith Angle\\\": \\\"90 - Alt sun\\\", \\\"Temperature\\\": \\\"temp\\\"}\", \"dni\": \"{\\\"CLER_23\\\": \\\"CLER_23\\\", \\\"CLOT\\\": \\\"CLOT\\\", \\\"CLTH\\\": \\\"CLTH\\\", \\\"CLTYPE\\\": \\\"CLTYPE\\\", \\\"Clearsky DHI\\\": \\\"DHI clear\\\", \\\"Clearsky DNI\\\": \\\"DNI clear\\\", \\\"Clearsky GHI\\\": \\\"GHI clear\\\", \\\"Relative Humidity\\\": \\\"hum\\\", \\\"Solar Azimuth Angle\\\": \\\"Az sun\\\", \\\"Solar Zenith Angle\\\": \\\"90 - Alt sun\\\", \\\"Temperature\\\": \\\"temp\\\"}\"}",
     "irradiance_source": "xgboost_prediction",
     "irradiance_dni": "XGBoost (dni_xgb.json)",
     "irradiance_dhi": "XGBoost (dhi_xgb.json)"
@@ -87,8 +97,8 @@
       2253.9,
       298.94639994146513,
       29.6342468609202,
-      299.9676818847656,
-      228.12588500976562
+      260.6914367675781,
+      255.67405700683594
     ],
     "means": [
       7.325527908259315,
@@ -107,8 +117,8 @@
       1833.3541874819268,
       179.91875087390406,
       31.01370445297273,
-      314.9482022512112,
-      223.95900641965724
+      286.51833959393065,
+      250.03331428219042
     ],
     "standard_deviations": [
       3.869435832360313,
@@ -127,8 +137,8 @@
       1177.154711601643,
       141.64847871911803,
       8.526257440690744,
-      177.1791892686158,
-      44.11890090989732
+      175.5889230061512,
+      48.86885434324883
     ]
   },
   "state_missing_fractions": {

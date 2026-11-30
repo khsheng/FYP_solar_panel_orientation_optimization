@@ -26,7 +26,10 @@ MODEL_FEATURES: tuple[str, ...] = (
     "AOT",
 )
 
-MODEL_DIR = Path(__file__).resolve().parent / "models"
+# XGBoost models are grouped by their source dataset stem.
+SELECTED_DATASET_NAME: str = "NSRDB_CLP_2016_2020_withoutARP_combined.csv"
+SELECTED_DATASET_STEM: str = Path(SELECTED_DATASET_NAME).stem
+MODEL_DIR = Path(__file__).resolve().parent / "models" / SELECTED_DATASET_STEM
 OPTIONAL_MODEL_FEATURES = frozenset(("CLTYPE", "AOT"))
 
 

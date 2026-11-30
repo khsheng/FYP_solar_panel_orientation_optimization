@@ -8,14 +8,19 @@ import xgboost as xgb
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DATA_PATH = (
+# Hardcoded dataset selection (edit these to change what is trained).
+SELECTED_DATASET_PATH: Path = (
     PROJECT_ROOT
     / "dataset"
     / "processed"
     / "combined"
     / "NSRDB_CLP_2016_2020_combined.csv"
 )
-MODEL_DIR = Path(__file__).resolve().parent / "models"
+SELECTED_DATASET_NAME: str = "NSRDB_CLP_2016_2020_combined.csv"
+SELECTED_DATASET_STEM: str = Path(SELECTED_DATASET_NAME).stem
+DATA_PATH = SELECTED_DATASET_PATH
+# Outputs are grouped by source dataset: models/<dataset stem>/<model files>.
+MODEL_DIR = Path(__file__).resolve().parent / "models" / SELECTED_DATASET_STEM
 TARGET_COLUMNS = ("DNI", "DHI")
 EXCLUDED_FEATURE_COLUMNS = {"Datetime", "DNI", "DHI", "GHI"}
 TEST_FRACTION = 0.2

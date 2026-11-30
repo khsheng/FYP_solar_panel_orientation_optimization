@@ -16,7 +16,6 @@ if __package__:
     from . import config as settings
     from .data import (
         chronological_day_split,
-        discover_datasets,
         load_tracker_data,
         summarize_dataset,
     )
@@ -27,7 +26,6 @@ else:
     from model_training.sac_tracker import config as settings
     from model_training.sac_tracker.data import (
         chronological_day_split,
-        discover_datasets,
         load_tracker_data,
         summarize_dataset,
     )
@@ -37,6 +35,22 @@ else:
         evaluate_sac,
         summarize_evaluation,
     )
+
+
+# ---------------------------------------------------------------------------
+# Hardcoded training selections (edit these values to change what is trained).
+# Paths reuse the existing project configuration; the names are for display.
+# ---------------------------------------------------------------------------
+SELECTED_DATASET_PATH: Path = settings.DEFAULT_DATA_PATH
+SELECTED_DATASET_NAME: str = "experiment_CLP_2026_withoutARP_combined.csv"
+# Output artifacts are named after the selected dataset (e.g. sac_solar_tracker_<stem>).
+SELECTED_DATASET_STEM: str = Path(SELECTED_DATASET_NAME).stem
+
+SELECTED_DNI_MODEL_PATH: Path = settings.DEFAULT_DNI_MODEL_PATH
+SELECTED_DNI_MODEL_NAME: str = "dni_xgb.json"
+
+SELECTED_DHI_MODEL_PATH: Path = settings.DEFAULT_DHI_MODEL_PATH
+SELECTED_DHI_MODEL_NAME: str = "dhi_xgb.json"
 
 
 def _load_stable_baselines() -> tuple[Any, Any]:
@@ -137,8 +151,12 @@ def train_and_evaluate(
 
     settings.DEFAULT_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     # Train the sin/cos-encoded model separately; the previous (linear azimuth)
-    # model and its metadata are preserved as a backup.
-    model_path = settings.DEFAULT_OUTPUT_DIR / "sac_solar_tracker_sincos"
+    # model and its metadata are preserved as a backup. Output names follow the
+    # selected dataset so different datasets do not overwrite each other.
+    model_path = (
+        settings.DEFAULT_OUTPUT_DIR
+        / f"sac_solar_tracker_{SELECTED_DATASET_STEM}"
+    )
     model.save(model_path)
 
     sac_trajectory = evaluate_sac(model, evaluation_environment)
@@ -149,10 +167,17 @@ def train_and_evaluate(
     summary = summarize_evaluation(trajectories, config.interval_minutes)
 
     trajectory_path = (
-        settings.DEFAULT_OUTPUT_DIR / "evaluation_trajectories_sincos.csv"
+        settings.DEFAULT_OUTPUT_DIR
+        / f"evaluation_trajectories_{SELECTED_DATASET_STEM}.csv"
     )
-    metrics_path = settings.DEFAULT_OUTPUT_DIR / "evaluation_metrics_sincos.csv"
-    metadata_path = settings.DEFAULT_OUTPUT_DIR / "training_metadata_sincos.json"
+    metrics_path = (
+        settings.DEFAULT_OUTPUT_DIR
+        / f"evaluation_metrics_{SELECTED_DATASET_STEM}.csv"
+    )
+    metadata_path = (
+        settings.DEFAULT_OUTPUT_DIR
+        / f"training_metadata_{SELECTED_DATASET_STEM}.json"
+    )
     trajectories.to_csv(trajectory_path, index=False)
     summary.to_csv(metrics_path, index=False)
     metadata = {
@@ -207,73 +232,32 @@ def train_and_evaluate(
     print(f"Saved metadata: {metadata_path}")
 
 
-def _prompt_choice(prompt: str, option_count: int, default: int) -> int:
-    """Prompt until the user enters a valid option number (empty = default)."""
-    while True:
-        try:
-            raw = input(f"{prompt} [{default}]: ").strip()
-        except EOFError:
-            return default
-        if raw == "":
-            return default
-        try:
-            choice = int(raw)
-        except ValueError:
-            print(f"Invalid input: {raw!r}. Please enter a number.")
-            continue
-        if 1 <= choice <= option_count:
-            return choice
-        print(f"Invalid selection: {choice}. Choose between 1 and {option_count}.")
+def select_dataset() -> Path:
+    """Return the hardcoded dataset path (see SELECTED_DATASET_* constants)."""
+    print(f"Dataset: {SELECTED_DATASET_NAME} ({SELECTED_DATASET_PATH})")
+    return SELECTED_DATASET_PATH
 
 
-def select_dataset(datasets: list[Path], default: Path | None) -> Path:
-    """Display numbered datasets and return the chosen one."""
-    if not datasets:
-        raise FileNotFoundError(
-            f"No supported CSV datasets found in {settings.DEFAULT_DATASET_DIR}."
-        )
-    print("\nAvailable datasets:")
-    default_index = 1
-    for index, path in enumerate(datasets, start=1):
-        marker = ""
-        if default is not None and path.resolve() == default.resolve():
-            marker = "  (default)"
-            default_index = index
-        print(f"  {index}. {path.name}{marker}")
-    choice = _prompt_choice("Select a dataset", len(datasets), default_index)
-    return datasets[choice - 1]
+def select_xgb_models() -> tuple[Path, Path]:
+    """Return the hardcoded ``(dni_model_path, dhi_model_path)``.
 
-
-def select_xgb_models() -> tuple[Path | None, Path | None]:
-    """Prompt for which XGBoost irradiance models to use.
-
-    Returns ``(dni_model_path, dhi_model_path)`` where ``None`` means that
-    irradiance uses the clear-sky fallback. Paths come from the existing
-    configuration; no new paths are introduced.
+    Both models are always used; edit the SELECTED_*_MODEL_* constants above to
+    change them.
     """
-    print("\nSelect XGBoost irradiance models:")
-    print("  1. Both DNI and DHI (default)")
-    print("  2. DNI only  (DHI from clear-sky fallback)")
-    print("  3. DHI only  (DNI from clear-sky fallback)")
-    choice = _prompt_choice("Select models", 3, 1)
-    if choice == 1:
-        return settings.DEFAULT_DNI_MODEL_PATH, settings.DEFAULT_DHI_MODEL_PATH
-    if choice == 2:
-        return settings.DEFAULT_DNI_MODEL_PATH, None
-    return None, settings.DEFAULT_DHI_MODEL_PATH
+    print(
+        f"DNI model: {SELECTED_DNI_MODEL_NAME} ({SELECTED_DNI_MODEL_PATH})"
+    )
+    print(
+        f"DHI model: {SELECTED_DHI_MODEL_NAME} ({SELECTED_DHI_MODEL_PATH})"
+    )
+    return SELECTED_DNI_MODEL_PATH, SELECTED_DHI_MODEL_PATH
 
 
 def main() -> None:
     if settings.DEFAULT_TIMESTEPS <= 0:
         raise ValueError("timesteps must be positive.")
 
-    datasets = discover_datasets(settings.DEFAULT_DATASET_DIR)
-    default_dataset = (
-        settings.DEFAULT_DATA_PATH
-        if settings.DEFAULT_DATA_PATH in datasets
-        else (datasets[0] if datasets else None)
-    )
-    data_path = select_dataset(datasets, default_dataset)
+    data_path = select_dataset()
     dni_model_path, dhi_model_path = select_xgb_models()
 
     for label, model_path in (
