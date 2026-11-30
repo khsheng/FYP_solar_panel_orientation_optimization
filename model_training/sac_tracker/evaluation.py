@@ -7,7 +7,13 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from .config import ObservationNormalizer, TrackerConfig
+from .config import (
+    ObservationNormalizer,
+    TrackerConfig,
+    circular_azimuth_delta_deg,
+    circular_azimuth_movement_deg,
+    wrap_azimuth_deg,
+)
 from .data import daily_episodes
 from .environment import (
     SolarTrackingEnv,
@@ -51,7 +57,9 @@ def _baseline_record(
     cell_temperature, dc_power = calculate_pv_output(
         poa["gti_w_m2"], ambient_temperature, config
     )
-    azimuth_movement = abs((panel_azimuth - previous_azimuth + 180.0) % 360.0 - 180.0)
+    azimuth_movement = circular_azimuth_movement_deg(
+        panel_azimuth, previous_azimuth
+    )
     tilt_movement = abs(panel_tilt - previous_tilt)
     return {
         "strategy": strategy,
@@ -59,7 +67,9 @@ def _baseline_record(
         "date": str(row["date"]),
         "panel_azimuth_deg": panel_azimuth,
         "panel_tilt_deg": panel_tilt,
-        "delta_azimuth_deg": panel_azimuth - previous_azimuth,
+        "delta_azimuth_deg": circular_azimuth_delta_deg(
+            panel_azimuth, previous_azimuth
+        ),
         "delta_tilt_deg": panel_tilt - previous_tilt,
         "azimuth_movement_deg": azimuth_movement,
         "tilt_movement_deg": tilt_movement,
@@ -117,15 +127,18 @@ def evaluate_baselines(
                     config.tilt_max,
                 )
             )
-            azimuth_delta = (target_azimuth - previous_azimuth + 180.0) % 360.0 - 180.0
-            tracker_azimuth = float(
-                (previous_azimuth
-                 + np.clip(
-                     azimuth_delta,
-                     -config.max_azimuth_change,
-                     config.max_azimuth_change,
-                 ))
-                % 360.0
+            azimuth_delta = circular_azimuth_delta_deg(
+                target_azimuth, previous_azimuth
+            )
+            tracker_azimuth = wrap_azimuth_deg(
+                previous_azimuth
+                + float(
+                    np.clip(
+                        azimuth_delta,
+                        -config.max_azimuth_change,
+                        config.max_azimuth_change,
+                    )
+                )
             )
             tracker_tilt = float(
                 np.clip(

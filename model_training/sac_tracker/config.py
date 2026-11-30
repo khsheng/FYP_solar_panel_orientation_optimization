@@ -21,6 +21,9 @@ DEFAULT_DATA_PATH = (
     / "experiment_CLP_2026_combined.csv"
 )
 
+# Directory searched for selectable SAC datasets (kept alongside the default).
+DEFAULT_DATASET_DIR = DEFAULT_DATA_PATH.parent
+
 
 DEFAULT_DNI_MODEL_PATH = (
     PROJECT_ROOT
@@ -109,7 +112,49 @@ IRRADIANCE_STATE_COLUMNS = ("irradiance_dni", "irradiance_dhi")
 STATE_COLUMNS = (*STATE_COLUMN_ALIASES, *IRRADIANCE_STATE_COLUMNS)
 
 
+# State columns that must be present in a dataset because they cannot be
+# imputed without corrupting the environment physics / solar geometry.
+REQUIRED_STATE_COLUMNS = ("solar_azimuth", "solar_altitude")
+
+# Constant used to fill optional state columns that are entirely absent from a
+# dataset. The fill is reported (never silent) and recorded in the metadata so
+# the observation schema stays fixed at len(STATE_COLUMNS) exogenous values.
+DEFAULT_MISSING_COLUMN_FILL = 0.0
+
+
 PANEL_STATE_COLUMNS = ("panel_azimuth", "panel_tilt")
+
+
+# Panel azimuth is encoded on the observation as (sin, cos) so that the 0/360
+# degree wrap-around is continuous for the policy. Tilt remains a single
+# min-max normalised value. These are the *encoded* observation features, in
+# the exact order appended after the exogenous STATE_COLUMNS.
+PANEL_AZIMUTH_ENCODING = "sin_cos"
+PANEL_OBSERVATION_FEATURES = (
+    "panel_azimuth_sin",
+    "panel_azimuth_cos",
+    "panel_tilt",
+)
+
+
+def wrap_azimuth_deg(azimuth: float) -> float:
+    """Wrap an azimuth angle into the half-open interval [0, 360)."""
+    return float(azimuth % 360.0)
+
+
+def circular_azimuth_delta_deg(new_azimuth: float, old_azimuth: float) -> float:
+    """Shortest signed angular difference ``new - old`` in degrees.
+
+    The result lies in ``[-180, 180)`` so that crossing the 0/360 boundary is
+    treated as a small movement (e.g. 359 -> 0 is ``+1`` and 0 -> 359 is
+    ``-1``) rather than a large linear jump.
+    """
+    return float((new_azimuth - old_azimuth + 180.0) % 360.0 - 180.0)
+
+
+def circular_azimuth_movement_deg(new_azimuth: float, old_azimuth: float) -> float:
+    """Absolute circular azimuth travel in degrees (always non-negative)."""
+    return abs(circular_azimuth_delta_deg(new_azimuth, old_azimuth))
 
 
 IOT_STATE_COLUMNS = (

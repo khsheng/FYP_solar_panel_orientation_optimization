@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import numpy as np
+import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -19,6 +21,114 @@ STRATEGY_LABELS = {
     "Fixed horizontal": "Fixed Horizontal",
 }
 INTERVAL_MINUTES = 10
+
+
+def _actuator_movement_summary(trajectories: pd.DataFrame) -> pd.DataFrame:
+    """Sum recorded panel movement over the aligned held-out trajectories."""
+    movement_columns = (
+        "delta_azimuth_deg",
+        "delta_tilt_deg",
+        "azimuth_movement_deg",
+        "tilt_movement_deg",
+        "total_movement_deg",
+    )
+    required_columns = {"strategy", "date", "timestamp", *movement_columns}
+    missing_columns = required_columns - set(trajectories.columns)
+    if missing_columns:
+        raise ValueError(
+            "Evaluation trajectories are missing actuator movement fields: "
+            f"{sorted(missing_columns)}"
+        )
+
+    reference_schedule = None
+    records = []
+    for strategy in STRATEGIES:
+        rows = trajectories.loc[trajectories["strategy"].eq(strategy)].sort_values(
+            ["date", "timestamp"], kind="stable"
+        )
+        if rows.empty:
+            raise ValueError(f"No held-out trajectory rows found for {strategy}.")
+        if rows.duplicated(["date", "timestamp"]).any():
+            raise ValueError(
+                f"{strategy} has duplicate held-out timestamps."
+            )
+
+        schedule = list(
+            rows.loc[:, ["date", "timestamp"]].itertuples(
+                index=False, name=None
+            )
+        )
+        if reference_schedule is None:
+            reference_schedule = schedule
+        elif schedule != reference_schedule:
+            raise ValueError(
+                "Strategies do not contain the same held-out timestamps and "
+                "decision intervals."
+            )
+
+        movements = rows.loc[:, movement_columns].apply(
+            pd.to_numeric, errors="coerce"
+        )
+        movement_values = movements.to_numpy(dtype=np.float64)
+        if not np.isfinite(movement_values).all():
+            raise ValueError(
+                f"{strategy} contains missing or non-finite movement values."
+            )
+        if (movement_values[:, 2:] < 0).any():
+            raise ValueError(f"{strategy} contains negative movement values.")
+        if not np.allclose(
+            movements["azimuth_movement_deg"],
+            movements["delta_azimuth_deg"].abs(),
+        ):
+            raise ValueError(
+                f"{strategy} azimuth movement does not match its signed "
+                "panel-angle deltas."
+            )
+        if not np.allclose(
+            movements["tilt_movement_deg"],
+            movements["delta_tilt_deg"].abs(),
+        ):
+            raise ValueError(
+                f"{strategy} tilt movement does not match its signed "
+                "panel-angle deltas."
+            )
+        if not np.allclose(
+            movements["total_movement_deg"],
+            movements["azimuth_movement_deg"]
+            + movements["tilt_movement_deg"],
+        ):
+            raise ValueError(
+                f"{strategy} total actuator movement does not equal azimuth "
+                "plus tilt movement."
+            )
+
+        records.append(
+            {
+                "strategy": strategy,
+                "azimuth_movement_deg": float(
+                    movements["azimuth_movement_deg"].sum()
+                ),
+                "tilt_movement_deg": float(
+                    movements["tilt_movement_deg"].sum()
+                ),
+                "total_movement_deg": float(
+                    movements["total_movement_deg"].sum()
+                ),
+            }
+        )
+
+    summary = pd.DataFrame.from_records(records)
+    fixed_movement = summary.loc[
+        summary["strategy"].eq("Fixed horizontal"),
+        [
+            "azimuth_movement_deg",
+            "tilt_movement_deg",
+            "total_movement_deg",
+        ],
+    ]
+    if not np.allclose(fixed_movement.to_numpy(dtype=np.float64), 0.0):
+        raise ValueError("Fixed Horizontal must have zero actuator movement.")
+    return summary
 
 
 def render(selected_key: str = None):
@@ -122,6 +232,113 @@ def render(selected_key: str = None):
         uniformtext_mode="hide",
     )
     st.plotly_chart(fig, use_container_width=True)
+
+    st.divider()
+
+    try:
+        movement_summary = _actuator_movement_summary(trajectories)
+    except ValueError as exc:
+        st.error(f"Cannot compare actuator movement: {exc}")
+    else:
+        labels = [
+            STRATEGY_LABELS[strategy]
+            for strategy in movement_summary["strategy"]
+        ]
+        section_header(
+            "Actuator Movement Comparison (All Held-Out Evaluation Data)",
+            "Movement totals use the same evaluation timestamps and decision intervals for all strategies.",
+        )
+        st.caption(
+            "Movement is summed from each strategy's consecutive panel-angle "
+            "changes: azimuth uses circular angular distance, tilt uses "
+            "absolute angular difference, and total actuator movement is "
+            "azimuth plus tilt. Fixed Horizontal has zero panel movement."
+        )
+
+        movement_table = movement_summary.rename(
+            columns={
+                "strategy": "Strategy",
+                "azimuth_movement_deg": "Total Azimuth Movement (\u00b0)",
+                "tilt_movement_deg": "Total Tilt Movement (\u00b0)",
+                "total_movement_deg": "Total Actuator Movement (\u00b0)",
+            }
+        )
+        st.dataframe(
+            movement_table,
+            use_container_width=True,
+            hide_index=True,
+        )
+
+        movement_cols = st.columns(2)
+        with movement_cols[0]:
+            fig = go.Figure()
+            fig.add_trace(
+                go.Bar(
+                    name="Azimuth Movement",
+                    x=labels,
+                    y=movement_summary["azimuth_movement_deg"],
+                    marker_color="#1f77b4",
+                    text=[
+                        f"{value:,.1f}"
+                        for value in movement_summary["azimuth_movement_deg"]
+                    ],
+                    textposition="outside",
+                )
+            )
+            fig.add_trace(
+                go.Bar(
+                    name="Tilt Movement",
+                    x=labels,
+                    y=movement_summary["tilt_movement_deg"],
+                    marker_color="#ff7f0e",
+                    text=[
+                        f"{value:,.1f}"
+                        for value in movement_summary["tilt_movement_deg"]
+                    ],
+                    textposition="outside",
+                )
+            )
+            fig.update_layout(
+                title="Total Azimuth and Tilt Movement",
+                xaxis_title="Tracking Strategy",
+                yaxis_title="Movement (\u00b0)",
+                barmode="group",
+                height=420,
+                template="plotly_white",
+                margin=dict(l=60, r=20, t=60, b=80),
+                legend=dict(
+                    orientation="h",
+                    yanchor="bottom",
+                    y=1.02,
+                    xanchor="right",
+                    x=1,
+                ),
+            )
+            st.plotly_chart(fig, use_container_width=True)
+
+        with movement_cols[1]:
+            fig = go.Figure()
+            fig.add_trace(
+                go.Bar(
+                    x=labels,
+                    y=movement_summary["total_movement_deg"],
+                    marker_color=["#1f77b4", "#2ca02c", "#d62728"],
+                    text=[
+                        f"{value:,.1f}"
+                        for value in movement_summary["total_movement_deg"]
+                    ],
+                    textposition="outside",
+                )
+            )
+            fig.update_layout(
+                title="Total Actuator Movement",
+                xaxis_title="Tracking Strategy",
+                yaxis_title="Total Movement (\u00b0)",
+                height=420,
+                template="plotly_white",
+                margin=dict(l=60, r=20, t=60, b=80),
+            )
+            st.plotly_chart(fig, use_container_width=True)
 
     st.divider()
 

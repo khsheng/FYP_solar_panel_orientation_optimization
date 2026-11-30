@@ -32,12 +32,14 @@ RF_MODEL_PATH = IRRADIANCE_MODEL_DIR / "random_forest_irradiance.joblib"
 ANN_MODEL_PATH = IRRADIANCE_MODEL_DIR / "ann_irradiance.joblib"
 
 SAC_MODEL_DIR = MODEL_TRAINING_DIR / "models" / "sac_tracker"
-SAC_MODEL_PATH = SAC_MODEL_DIR / "sac_solar_tracker.zip"
-SAC_METADATA_PATH = SAC_MODEL_DIR / "training_metadata.json"
+# Sin/cos azimuth-encoded SAC model (trained separately). The previous
+# linear-azimuth model (sac_solar_tracker.zip) is kept as a backup.
+SAC_MODEL_PATH = SAC_MODEL_DIR / "sac_solar_tracker_sincos.zip"
+SAC_METADATA_PATH = SAC_MODEL_DIR / "training_metadata_sincos.json"
 
 # --- Evaluation results ---
-EVAL_TRAJECTORIES_PATH = SAC_MODEL_DIR / "evaluation_trajectories.csv"
-EVAL_METRICS_PATH = SAC_MODEL_DIR / "evaluation_metrics.csv"
+EVAL_TRAJECTORIES_PATH = SAC_MODEL_DIR / "evaluation_trajectories_sincos.csv"
+EVAL_METRICS_PATH = SAC_MODEL_DIR / "evaluation_metrics_sincos.csv"
 
 # --- Tracker config defaults (from sac_tracker.config) ---
 DEFAULT_INITIAL_AZIMUTH = 90.0
@@ -66,7 +68,10 @@ XGB_FEATURE_ORDER = (
 # RF / ANN model feature order (same 12 features as XGB)
 RF_ANN_FEATURE_ORDER = XGB_FEATURE_ORDER
 
-# SAC observation schema (exact order, from config.STATE_COLUMNS + PANEL_STATE_COLUMNS)
+# SAC observation schema (exact order, from config.STATE_COLUMNS + PANEL_STATE_COLUMNS).
+# This is the RAW physical input order (20 values). At inference the panel
+# azimuth is encoded as (sin, cos) before being fed to the model, so the model
+# itself consumes 21 values: 18 exogenous + sin(azimuth) + cos(azimuth) + tilt.
 SAC_OBSERVATION_ORDER = (
     "cth_km",
     "cot",

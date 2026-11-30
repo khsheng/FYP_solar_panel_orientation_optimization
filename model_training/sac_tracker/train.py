@@ -16,7 +16,9 @@ if __package__:
     from . import config as settings
     from .data import (
         chronological_day_split,
+        discover_datasets,
         load_tracker_data,
+        summarize_dataset,
     )
     from .environment import SolarTrackingEnv
     from .evaluation import evaluate_baselines, evaluate_sac, summarize_evaluation
@@ -25,7 +27,9 @@ else:
     from model_training.sac_tracker import config as settings
     from model_training.sac_tracker.data import (
         chronological_day_split,
+        discover_datasets,
         load_tracker_data,
+        summarize_dataset,
     )
     from model_training.sac_tracker.environment import SolarTrackingEnv
     from model_training.sac_tracker.evaluation import (
@@ -47,14 +51,22 @@ def _load_stable_baselines() -> tuple[Any, Any]:
     return SAC, check_env
 
 
-def train_and_evaluate() -> None:
-    """Execute data loading, SAC training, and holdout comparison."""
+def train_and_evaluate(
+    data_path: Path,
+    dni_model_path: Path | None,
+    dhi_model_path: Path | None,
+) -> None:
+    """Execute data loading, SAC training, and holdout comparison.
+
+    ``dni_model_path`` / ``dhi_model_path`` select which XGBoost irradiance
+    models to use; ``None`` means that irradiance falls back to clear-sky.
+    """
     config = settings.TrackerConfig()
     config.validate()
     data, resolved_columns = load_tracker_data(
-        settings.DEFAULT_DATA_PATH,
-        dni_model_path=settings.DEFAULT_DNI_MODEL_PATH,
-        dhi_model_path=settings.DEFAULT_DHI_MODEL_PATH,
+        data_path,
+        dni_model_path=dni_model_path,
+        dhi_model_path=dhi_model_path,
         dni_column=settings.DEFAULT_DNI_COLUMN,
         dhi_column=settings.DEFAULT_DHI_COLUMN,
         ghi_column=settings.DEFAULT_GHI_COLUMN,
@@ -96,7 +108,7 @@ def train_and_evaluate() -> None:
         verbose=1,
     )
 
-    print(f"Dataset: {settings.DEFAULT_DATA_PATH}")
+    print(f"Dataset: {data_path}")
     print(
         f"Rows: {len(data):,} ({len(train_data):,} train, "
         f"{len(test_data):,} test)"
@@ -106,9 +118,12 @@ def train_and_evaluate() -> None:
         f"({train_data['date'].nunique()} train days, "
         f"{test_data['date'].nunique()} test days)"
     )
+    observation_dimension = int(train_environment.observation_space.shape[0])
     print(
-        f"Observation: {len(settings.STATE_COLUMNS)} exogenous + 2 panel = "
-        f"{train_environment.observation_space.shape[0]} values"
+        f"Observation: {len(settings.STATE_COLUMNS)} exogenous + "
+        f"{len(settings.PANEL_OBSERVATION_FEATURES)} panel "
+        f"({settings.PANEL_AZIMUTH_ENCODING} azimuth) = "
+        f"{observation_dimension} values"
     )
     print(
         f"Reward irradiance columns: DNI={resolved_columns['reward_dni']}, "
@@ -121,7 +136,9 @@ def train_and_evaluate() -> None:
     )
 
     settings.DEFAULT_OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    model_path = settings.DEFAULT_OUTPUT_DIR / "sac_solar_tracker"
+    # Train the sin/cos-encoded model separately; the previous (linear azimuth)
+    # model and its metadata are preserved as a backup.
+    model_path = settings.DEFAULT_OUTPUT_DIR / "sac_solar_tracker_sincos"
     model.save(model_path)
 
     sac_trajectory = evaluate_sac(model, evaluation_environment)
@@ -131,15 +148,29 @@ def train_and_evaluate() -> None:
     )
     summary = summarize_evaluation(trajectories, config.interval_minutes)
 
-    trajectory_path = settings.DEFAULT_OUTPUT_DIR / "evaluation_trajectories.csv"
-    metrics_path = settings.DEFAULT_OUTPUT_DIR / "evaluation_metrics.csv"
-    metadata_path = settings.DEFAULT_OUTPUT_DIR / "training_metadata.json"
+    trajectory_path = (
+        settings.DEFAULT_OUTPUT_DIR / "evaluation_trajectories_sincos.csv"
+    )
+    metrics_path = settings.DEFAULT_OUTPUT_DIR / "evaluation_metrics_sincos.csv"
+    metadata_path = settings.DEFAULT_OUTPUT_DIR / "training_metadata_sincos.json"
     trajectories.to_csv(trajectory_path, index=False)
     summary.to_csv(metrics_path, index=False)
     metadata = {
-        "data_path": str(settings.DEFAULT_DATA_PATH.resolve()),
+        "data_path": str(data_path.resolve()),
+        "dni_model_path": (
+            str(dni_model_path.resolve()) if dni_model_path is not None else None
+        ),
+        "dhi_model_path": (
+            str(dhi_model_path.resolve()) if dhi_model_path is not None else None
+        ),
+        "irradiance_source": resolved_columns.get("irradiance_source"),
         "state_columns": list(settings.STATE_COLUMNS),
         "panel_state_columns": list(settings.PANEL_STATE_COLUMNS),
+        "panel_azimuth_encoding": settings.PANEL_AZIMUTH_ENCODING,
+        "panel_observation_features": list(
+            settings.PANEL_OBSERVATION_FEATURES
+        ),
+        "observation_dimension": observation_dimension,
         "resolved_input_columns": resolved_columns,
         "tracker_config": asdict(config),
         "normalizer": normalizer.to_dict(),
@@ -176,15 +207,119 @@ def train_and_evaluate() -> None:
     print(f"Saved metadata: {metadata_path}")
 
 
-def main() -> None:
-    if len(sys.argv) > 1:
-        raise SystemExit(
-            "This training script uses constants from sac_tracker.config; "
-            "it does not accept command-line options."
+def _prompt_choice(prompt: str, option_count: int, default: int) -> int:
+    """Prompt until the user enters a valid option number (empty = default)."""
+    while True:
+        try:
+            raw = input(f"{prompt} [{default}]: ").strip()
+        except EOFError:
+            return default
+        if raw == "":
+            return default
+        try:
+            choice = int(raw)
+        except ValueError:
+            print(f"Invalid input: {raw!r}. Please enter a number.")
+            continue
+        if 1 <= choice <= option_count:
+            return choice
+        print(f"Invalid selection: {choice}. Choose between 1 and {option_count}.")
+
+
+def select_dataset(datasets: list[Path], default: Path | None) -> Path:
+    """Display numbered datasets and return the chosen one."""
+    if not datasets:
+        raise FileNotFoundError(
+            f"No supported CSV datasets found in {settings.DEFAULT_DATASET_DIR}."
         )
+    print("\nAvailable datasets:")
+    default_index = 1
+    for index, path in enumerate(datasets, start=1):
+        marker = ""
+        if default is not None and path.resolve() == default.resolve():
+            marker = "  (default)"
+            default_index = index
+        print(f"  {index}. {path.name}{marker}")
+    choice = _prompt_choice("Select a dataset", len(datasets), default_index)
+    return datasets[choice - 1]
+
+
+def select_xgb_models() -> tuple[Path | None, Path | None]:
+    """Prompt for which XGBoost irradiance models to use.
+
+    Returns ``(dni_model_path, dhi_model_path)`` where ``None`` means that
+    irradiance uses the clear-sky fallback. Paths come from the existing
+    configuration; no new paths are introduced.
+    """
+    print("\nSelect XGBoost irradiance models:")
+    print("  1. Both DNI and DHI (default)")
+    print("  2. DNI only  (DHI from clear-sky fallback)")
+    print("  3. DHI only  (DNI from clear-sky fallback)")
+    choice = _prompt_choice("Select models", 3, 1)
+    if choice == 1:
+        return settings.DEFAULT_DNI_MODEL_PATH, settings.DEFAULT_DHI_MODEL_PATH
+    if choice == 2:
+        return settings.DEFAULT_DNI_MODEL_PATH, None
+    return None, settings.DEFAULT_DHI_MODEL_PATH
+
+
+def main() -> None:
     if settings.DEFAULT_TIMESTEPS <= 0:
         raise ValueError("timesteps must be positive.")
-    train_and_evaluate()
+
+    datasets = discover_datasets(settings.DEFAULT_DATASET_DIR)
+    default_dataset = (
+        settings.DEFAULT_DATA_PATH
+        if settings.DEFAULT_DATA_PATH in datasets
+        else (datasets[0] if datasets else None)
+    )
+    data_path = select_dataset(datasets, default_dataset)
+    dni_model_path, dhi_model_path = select_xgb_models()
+
+    for label, model_path in (
+        ("DNI", dni_model_path),
+        ("DHI", dhi_model_path),
+    ):
+        if model_path is not None and not model_path.is_file():
+            raise FileNotFoundError(
+                f"Selected {label} XGBoost model not found: {model_path}"
+            )
+
+    # Pre-flight column inspection so missing required features are reported
+    # before any training begins.
+    summary = summarize_dataset(
+        data_path,
+        dni_model_path=dni_model_path,
+        dhi_model_path=dhi_model_path,
+    )
+    print("\nDataset column inspection:")
+    print(f"  Columns: {len(summary['columns'])}")
+    if summary["missing_required_columns"]:
+        raise ValueError(
+            "Selected dataset is missing required state columns that cannot "
+            f"be imputed: {summary['missing_required_columns']}. "
+            f"Available columns: {summary['columns']}. "
+            "Pick a dataset that contains them."
+        )
+    if summary["imputed_optional_columns"]:
+        print(
+            "  Optional columns imputed with "
+            f"{settings.DEFAULT_MISSING_COLUMN_FILL}: "
+            f"{summary['imputed_optional_columns']}"
+        )
+    for label, info in summary["xgboost"].items():
+        missing = info.get("missing_features") or []
+        if missing:
+            print(
+                f"  {label.upper()} XGBoost features passed as NaN: {missing}"
+            )
+    if not summary["has_clear_sky_fallback"]:
+        print(
+            "  Note: dataset has no clear-sky fallback columns; selecting a "
+            "single XGBoost model is not supported for this dataset."
+        )
+
+    train_and_evaluate(data_path, dni_model_path, dhi_model_path)
 
 
 if __name__ == "__main__":

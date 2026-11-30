@@ -18,8 +18,6 @@ from stable_baselines3 import SAC
 
 from config import (
     ANN_MODEL_PATH,
-    AZIMUTH_MAX,
-    AZIMUTH_MIN,
     DHI_XGB_PATH,
     DNI_XGB_PATH,
     RF_ANN_FEATURE_ORDER,
@@ -57,8 +55,10 @@ def predict_sac_action(
 
     The raw observation is 20 values: 18 exogenous state columns followed by
     panel_azimuth and panel_tilt. The exogenous part is z-score normalised
-    (median imputation) via ObservationNormalizer; the panel part is min-max
-    normalised to [-1, 1] mirroring _normalized_panel_state in environment.py.
+    (median imputation) via ObservationNormalizer. The panel azimuth is encoded
+    as ``(sin, cos)`` and tilt is min-max normalised to ``[-1, 1]``, mirroring
+    ``_normalized_panel_state`` in environment.py, so the model consumes 21
+    values.
 
     Returns (delta_azimuth, delta_tilt) in degrees.
     """
@@ -77,9 +77,12 @@ def predict_sac_action(
 
     azimuth = float(raw[18])
     tilt = float(raw[19])
-    azimuth_state = 2 * (azimuth - AZIMUTH_MIN) / (AZIMUTH_MAX - AZIMUTH_MIN) - 1
+    azimuth_radians = np.deg2rad(azimuth)
     tilt_state = 2 * (tilt - TILT_MIN) / (TILT_MAX - TILT_MIN) - 1
-    panel_norm = np.array([[azimuth_state, tilt_state]], dtype=np.float32)
+    panel_norm = np.array(
+        [[np.sin(azimuth_radians), np.cos(azimuth_radians), tilt_state]],
+        dtype=np.float32,
+    )
 
     obs_normalized = np.concatenate((exogenous_norm, panel_norm), axis=1).astype(np.float32)
     action, _ = model.predict(obs_normalized, deterministic=True)

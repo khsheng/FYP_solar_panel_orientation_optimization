@@ -15,10 +15,13 @@ except ModuleNotFoundError:  # Keep data utilities importable without RL extras.
     spaces = None
 
 from .config import (
-    PANEL_STATE_COLUMNS,
+    PANEL_OBSERVATION_FEATURES,
     STATE_COLUMNS,
     ObservationNormalizer,
     TrackerConfig,
+    circular_azimuth_delta_deg,
+    circular_azimuth_movement_deg,
+    wrap_azimuth_deg,
 )
 from .data import daily_episodes
 
@@ -45,13 +48,20 @@ def _load_pvlib() -> Any:
 def _normalized_panel_state(
     azimuth: float, tilt: float, config: TrackerConfig
 ) -> np.ndarray:
-    azimuth_state = 2 * (azimuth - config.azimuth_min) / (
-        config.azimuth_max - config.azimuth_min
-    ) - 1
+    """Encode the panel state for the observation.
+
+    Azimuth is encoded as ``(sin, cos)`` so the 0/360 degree discontinuity is
+    continuous for the policy, while tilt is min-max normalised to ``[-1, 1]``.
+    The returned order matches ``PANEL_OBSERVATION_FEATURES``:
+    ``(sin_azimuth, cos_azimuth, tilt)``.
+    """
+    azimuth_radians = np.deg2rad(azimuth)
+    azimuth_sin = np.sin(azimuth_radians)
+    azimuth_cos = np.cos(azimuth_radians)
     tilt_state = 2 * (tilt - config.tilt_min) / (
         config.tilt_max - config.tilt_min
     ) - 1
-    return np.array([azimuth_state, tilt_state], dtype=np.float32)
+    return np.array([azimuth_sin, azimuth_cos, tilt_state], dtype=np.float32)
 
 
 def calculate_poa_components(
@@ -155,7 +165,7 @@ class SolarTrackingEnv(GymBase):
         self.observation_space = spaces.Box(
             low=-np.inf,
             high=np.inf,
-            shape=(len(STATE_COLUMNS) + len(PANEL_STATE_COLUMNS),),
+            shape=(len(STATE_COLUMNS) + len(PANEL_OBSERVATION_FEATURES),),
             dtype=np.float32,
         )
         self._episode_index = 0
@@ -206,13 +216,9 @@ class SolarTrackingEnv(GymBase):
 
         previous_azimuth = self._panel_azimuth
         previous_tilt = self._panel_tilt
-        self._panel_azimuth = float(
-            np.clip(
-                previous_azimuth + float(action[0]),
-                self.config.azimuth_min,
-                self.config.azimuth_max,
-            )
-        )
+        # Azimuth is circular: crossing 360/0 wraps instead of clipping so the
+        # mechanical range [0, 360) behaves as a full rotation.
+        self._panel_azimuth = wrap_azimuth_deg(previous_azimuth + float(action[0]))
         self._panel_tilt = float(
             np.clip(
                 previous_tilt + float(action[1]),
@@ -220,7 +226,9 @@ class SolarTrackingEnv(GymBase):
                 self.config.tilt_max,
             )
         )
-        azimuth_movement = abs(self._panel_azimuth - previous_azimuth)
+        azimuth_movement = circular_azimuth_movement_deg(
+            self._panel_azimuth, previous_azimuth
+        )
         tilt_movement = abs(self._panel_tilt - previous_tilt)
 
         row_index = int(self._episode_rows[self._cursor])
@@ -241,7 +249,9 @@ class SolarTrackingEnv(GymBase):
             "date": str(row["date"]),
             "panel_azimuth_deg": self._panel_azimuth,
             "panel_tilt_deg": self._panel_tilt,
-            "delta_azimuth_deg": self._panel_azimuth - previous_azimuth,
+            "delta_azimuth_deg": circular_azimuth_delta_deg(
+                self._panel_azimuth, previous_azimuth
+            ),
             "delta_tilt_deg": self._panel_tilt - previous_tilt,
             "azimuth_movement_deg": azimuth_movement,
             "tilt_movement_deg": tilt_movement,

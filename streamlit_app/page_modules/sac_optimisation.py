@@ -191,8 +191,12 @@ def _render_sac_recommendation(
         try:
             delta_azimuth, delta_tilt = predict_sac_action(observation)
 
+            # Azimuth is circular: wrap into [AZIMUTH_MIN, AZIMUTH_MAX) so the
+            # 360/0 boundary behaves as a continuous rotation (matches training).
             recommended_azimuth = float(
-                np.clip(current_azimuth + delta_azimuth, AZIMUTH_MIN, AZIMUTH_MAX)
+                AZIMUTH_MIN
+                + (current_azimuth + delta_azimuth - AZIMUTH_MIN)
+                % (AZIMUTH_MAX - AZIMUTH_MIN)
             )
             recommended_tilt = float(
                 np.clip(current_tilt + delta_tilt, TILT_MIN, TILT_MAX)
@@ -223,8 +227,9 @@ def _render_sac_recommendation(
 
             st.caption(
                 "Action = SAC policy output (delta azimuth, delta tilt). "
-                "Recommended orientation = current state + action, clipped to mechanical limits "
-                f"(azimuth [{AZIMUTH_MIN}\u00b0, {AZIMUTH_MAX}\u00b0], tilt [{TILT_MIN}\u00b0, {TILT_MAX}\u00b0])."
+                "Recommended orientation = current state + action; azimuth is wrapped "
+                f"circularly into [{AZIMUTH_MIN}\u00b0, {AZIMUTH_MAX}\u00b0) and tilt is "
+                f"clipped to [{TILT_MIN}\u00b0, {TILT_MAX}\u00b0]."
             )
 
         except Exception as exc:

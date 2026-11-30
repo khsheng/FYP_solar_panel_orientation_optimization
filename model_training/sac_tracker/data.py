@@ -6,16 +6,19 @@ import json
 import warnings
 from datetime import time
 from pathlib import Path
-from typing import Iterable, Mapping, Sequence
+from typing import Any, Iterable, Mapping, Sequence
 
 import numpy as np
 import pandas as pd
 
 from .config import (
     CLEAR_SKY_COLUMN_ALIASES,
+    DEFAULT_DATASET_DIR,
     DEFAULT_DHI_MODEL_PATH,
     DEFAULT_DNI_MODEL_PATH,
+    DEFAULT_MISSING_COLUMN_FILL,
     IOT_STATE_COLUMNS,
+    REQUIRED_STATE_COLUMNS,
     STATE_COLUMN_ALIASES,
     STATE_COLUMNS,
     TIMEZONE,
@@ -54,59 +57,91 @@ def _resolve_column(
     return None
 
 
-def _predict_xgboost_irradiance(
-    raw: pd.DataFrame,
-    dni_model_path: Path,
-    dhi_model_path: Path,
-) -> tuple[np.ndarray, np.ndarray, dict[str, str]]:
-    """Predict DNI/DHI with matching XGBoost models and their declared features."""
-    for model_path in (dni_model_path, dhi_model_path):
-        if not model_path.is_file():
-            raise FileNotFoundError(f"XGBoost irradiance model not found: {model_path}")
+def _resolve_feature_source(
+    lookup: Mapping[str, str],
+    feature_name: str,
+) -> tuple[str | None, str | None]:
+    """Resolve the dataset column that supplies one XGBoost feature.
 
-    try:
-        import xgboost as xgb
-    except ModuleNotFoundError as error:
-        raise ModuleNotFoundError(
-            "xgboost is required to predict irradiance. "
-            "Install the packages in requirement.txt."
-        ) from error
+    Returns ``(source_column, derivation)`` where ``derivation`` is ``None``
+    for a direct column, ``"solar_zenith"`` when the feature is ``90 - altitude``
+    and ``"clearsky_ghi"`` when it is derived from clear-sky DNI/DHI. Returns
+    ``(None, None)`` when the feature cannot be constructed from the dataset.
+    """
+    aliases = XGBOOST_FEATURE_ALIASES.get(
+        feature_name.strip().casefold(), (feature_name,)
+    )
+    source_column = _resolve_column(
+        lookup, aliases, f"XGBoost feature {feature_name}", required=False
+    )
+    if source_column is not None:
+        return source_column, None
 
-    dni_model = xgb.Booster()
-    dni_model.load_model(dni_model_path)
-    dhi_model = xgb.Booster()
-    dhi_model.load_model(dhi_model_path)
-    feature_names = dni_model.feature_names
-    if not feature_names:
-        raise ValueError(f"{dni_model_path.name} has no saved feature names.")
-    if dhi_model.feature_names != feature_names:
-        raise ValueError(
-            "DNI and DHI XGBoost models require different feature columns."
+    key = feature_name.strip().casefold()
+    if key == "solar zenith angle":
+        altitude_column = _resolve_column(
+            lookup,
+            ("Alt sun", "Solar Altitude", "solar_altitude"),
+            "solar altitude for XGBoost input",
+            required=False,
         )
+        if altitude_column is not None:
+            return altitude_column, "solar_zenith"
+    elif key == "clearsky ghi":
+        dni_column = _resolve_column(
+            lookup,
+            XGBOOST_FEATURE_ALIASES["clearsky dni"],
+            "clear-sky DNI for XGBoost input",
+            required=False,
+        )
+        dhi_column = _resolve_column(
+            lookup,
+            XGBOOST_FEATURE_ALIASES["clearsky dhi"],
+            "clear-sky DHI for XGBoost input",
+            required=False,
+        )
+        altitude_column = _resolve_column(
+            lookup,
+            ("Alt sun", "Solar Altitude", "solar_altitude"),
+            "solar altitude for clear-sky GHI",
+            required=False,
+        )
+        if dni_column is not None and dhi_column is not None and altitude_column is not None:
+            # The altitude column is the anchor; DNI/DHI are looked up again in
+            # the builder. Returning the altitude column keeps the tuple shape.
+            return altitude_column, "clearsky_ghi"
+    return None, None
 
+
+def _build_xgboost_features(
+    raw: pd.DataFrame,
+    feature_names: Sequence[str],
+) -> tuple[pd.DataFrame, dict[str, str], list[str]]:
+    """Build an XGBoost feature matrix in the model's declared feature order.
+
+    Features that cannot be resolved or derived from the dataset are left as
+    ``NaN`` (handled natively by XGBoost ``missing=np.nan``) and reported via
+    the returned ``missing`` list instead of being silently substituted. The
+    trained model's feature schema is never modified.
+    """
     lookup = _casefold_columns(raw.columns)
     feature_data: dict[str, pd.Series] = {}
     source_columns: dict[str, str] = {}
+    missing: list[str] = []
     for feature_name in feature_names:
-        aliases = XGBOOST_FEATURE_ALIASES.get(
-            feature_name.strip().casefold(), (feature_name,)
-        )
-        source_column = _resolve_column(
-            lookup, aliases, f"XGBoost feature {feature_name}", required=False
-        )
-        if source_column is not None:
+        source_column, derivation = _resolve_feature_source(lookup, feature_name)
+        if source_column is None:
+            missing.append(feature_name)
+            feature_data[feature_name] = np.nan
+            continue
+        if derivation is None:
             values = pd.to_numeric(raw[source_column], errors="coerce")
             source_columns[feature_name] = source_column
-        elif feature_name.strip().casefold() == "solar zenith angle":
-            altitude_column = _resolve_column(
-                lookup,
-                ("Alt sun", "Solar Altitude", "solar_altitude"),
-                "solar altitude for XGBoost input",
-            )
-            solar_altitude = pd.to_numeric(raw[altitude_column], errors="coerce")
+        elif derivation == "solar_zenith":
+            solar_altitude = pd.to_numeric(raw[source_column], errors="coerce")
             values = 90.0 - solar_altitude
-            source_columns[feature_name] = f"90 - {altitude_column}"
-        elif feature_name.strip().casefold() == "clearsky ghi":
+            source_columns[feature_name] = f"90 - {source_column}"
+        else:  # clearsky_ghi
             dni_column = _resolve_column(
                 lookup,
                 XGBOOST_FEATURE_ALIASES["clearsky dni"],
@@ -117,36 +152,85 @@ def _predict_xgboost_irradiance(
                 XGBOOST_FEATURE_ALIASES["clearsky dhi"],
                 "clear-sky DHI for XGBoost input",
             )
-            altitude_column = _resolve_column(
-                lookup,
-                ("Alt sun", "Solar Altitude", "solar_altitude"),
-                "solar altitude for clear-sky GHI",
-            )
             dni_values = pd.to_numeric(raw[dni_column], errors="coerce")
             dhi_values = pd.to_numeric(raw[dhi_column], errors="coerce")
-            solar_altitude = pd.to_numeric(raw[altitude_column], errors="coerce")
+            solar_altitude = pd.to_numeric(raw[source_column], errors="coerce")
             horizontal_projection = np.maximum(
                 np.sin(np.deg2rad(solar_altitude)), 0.0
             )
             values = dni_values * horizontal_projection + dhi_values
             source_columns[feature_name] = (
-                f"{dni_column} * max(sin({altitude_column}), 0) "
-                f"+ {dhi_column}"
-            )
-        else:
-            raise ValueError(
-                f"Cannot construct XGBoost feature {feature_name!r} from "
-                f"columns {raw.columns.tolist()}."
+                f"{dni_column} * max(sin({source_column}), 0) + {dhi_column}"
             )
         feature_data[feature_name] = values.replace([np.inf, -np.inf], np.nan)
 
     features = pd.DataFrame(feature_data, index=raw.index)
-    matrix = xgb.DMatrix(features, feature_names=feature_names, missing=np.nan)
-    predicted_dni = dni_model.predict(matrix)
-    predicted_dhi = dhi_model.predict(matrix)
-    if not np.isfinite(predicted_dni).all() or not np.isfinite(predicted_dhi).all():
-        raise ValueError("XGBoost produced missing or infinite DNI/DHI predictions.")
-    return predicted_dni, predicted_dhi, source_columns
+    return features, source_columns, missing
+
+
+def _predict_xgboost_irradiance(
+    raw: pd.DataFrame,
+    dni_model_path: Path | None,
+    dhi_model_path: Path | None,
+) -> tuple[np.ndarray | None, np.ndarray | None, dict[str, str], list[str]]:
+    """Predict DNI and/or DHI with the selected XGBoost models.
+
+    Either ``dni_model_path`` or ``dhi_model_path`` may be ``None`` to skip
+    that irradiance (the caller then supplies a fallback). Returns the
+    predictions (``None`` where skipped), per-model feature-source maps, and a
+    list of ``"<label>:<feature>"`` entries for features left as ``NaN``.
+    """
+    try:
+        import xgboost as xgb
+    except ModuleNotFoundError as error:
+        raise ModuleNotFoundError(
+            "xgboost is required to predict irradiance. "
+            "Install the packages in requirement.txt."
+        ) from error
+
+    predicted_dni: np.ndarray | None = None
+    predicted_dhi: np.ndarray | None = None
+    feature_sources: dict[str, str] = {}
+    missing_features: list[str] = []
+
+    for label, model_path in (("dni", dni_model_path), ("dhi", dhi_model_path)):
+        if model_path is None:
+            continue
+        if not model_path.is_file():
+            raise FileNotFoundError(
+                f"XGBoost irradiance model not found: {model_path}"
+            )
+        model = xgb.Booster()
+        model.load_model(model_path)
+        feature_names = model.feature_names
+        if not feature_names:
+            raise ValueError(f"{model_path.name} has no saved feature names.")
+
+        features, sources, missing = _build_xgboost_features(raw, feature_names)
+        if sources:
+            feature_sources[label] = json.dumps(sources, sort_keys=True)
+        missing_features.extend(f"{label}:{name}" for name in missing)
+        if missing:
+            warnings.warn(
+                f"{label.upper()} XGBoost model is missing dataset features "
+                f"{missing}; they are passed as NaN (handled by XGBoost).",
+                stacklevel=2,
+            )
+
+        matrix = xgb.DMatrix(
+            features, feature_names=list(feature_names), missing=np.nan
+        )
+        prediction = model.predict(matrix)
+        if not np.isfinite(prediction).all():
+            raise ValueError(
+                f"XGBoost produced missing or infinite {label.upper()} predictions."
+            )
+        if label == "dni":
+            predicted_dni = prediction
+        else:
+            predicted_dhi = prediction
+
+    return predicted_dni, predicted_dhi, feature_sources, missing_features
 
 
 def _between_times(
@@ -168,11 +252,110 @@ def _parse_local_timestamps(values: pd.Series) -> pd.Series:
     return timestamps.dt.tz_convert(TIMEZONE)
 
 
+def discover_datasets(
+    dataset_dir: Path = DEFAULT_DATASET_DIR,
+) -> list[Path]:
+    """Return the supported CSV datasets available for SAC training."""
+    if not dataset_dir.is_dir():
+        return []
+    return sorted(
+        (path for path in dataset_dir.glob("*.csv") if path.is_file()),
+        key=lambda path: path.name.lower(),
+    )
+
+
+def summarize_dataset(
+    path: Path,
+    *,
+    dni_model_path: Path | None = None,
+    dhi_model_path: Path | None = None,
+) -> dict[str, Any]:
+    """Inspect a dataset's columns against the SAC schema and XGBoost features.
+
+    Reads the header only and never modifies the dataset. The result reports
+    missing required columns, optional columns that will be imputed, and any
+    XGBoost features that will be passed as ``NaN`` so the feature order and
+    schema of each trained model are preserved.
+    """
+    if not path.is_file():
+        raise FileNotFoundError(f"SAC dataset not found: {path}")
+
+    columns = pd.read_csv(path, nrows=0).columns.tolist()
+    lookup = _casefold_columns(columns)
+
+    missing_required = [
+        name
+        for name in REQUIRED_STATE_COLUMNS
+        if _resolve_column(
+            lookup, STATE_COLUMN_ALIASES[name], name, required=False
+        )
+        is None
+    ]
+    imputed_optional = [
+        name
+        for name, aliases in STATE_COLUMN_ALIASES.items()
+        if name not in REQUIRED_STATE_COLUMNS
+        and _resolve_column(lookup, aliases, name, required=False) is None
+    ]
+
+    xgb_features: dict[str, Any] = {}
+    for label, model_path in (("dni", dni_model_path), ("dhi", dhi_model_path)):
+        if model_path is None:
+            continue
+        if not model_path.is_file():
+            xgb_features[label] = {
+                "model": str(model_path),
+                "error": "model file not found",
+            }
+            continue
+        try:
+            import xgboost as xgb
+        except ModuleNotFoundError:
+            xgb_features[label] = {
+                "model": str(model_path),
+                "error": "xgboost not installed",
+            }
+            continue
+        model = xgb.Booster()
+        model.load_model(model_path)
+        feature_names = list(model.feature_names or [])
+        missing = [
+            name
+            for name in feature_names
+            if _resolve_feature_source(lookup, name)[0] is None
+        ]
+        xgb_features[label] = {
+            "model": str(model_path),
+            "feature_count": len(feature_names),
+            "missing_features": missing,
+        }
+
+    has_clear_sky = (
+        _resolve_column(
+            lookup, CLEAR_SKY_COLUMN_ALIASES["dni"], "clear-sky DNI", required=False
+        )
+        is not None
+        and _resolve_column(
+            lookup, CLEAR_SKY_COLUMN_ALIASES["dhi"], "clear-sky DHI", required=False
+        )
+        is not None
+    )
+
+    return {
+        "path": str(path),
+        "columns": columns,
+        "missing_required_columns": missing_required,
+        "imputed_optional_columns": imputed_optional,
+        "xgboost": xgb_features,
+        "has_clear_sky_fallback": has_clear_sky,
+    }
+
+
 def load_tracker_data(
     path: Path,
     *,
-    dni_model_path: Path = DEFAULT_DNI_MODEL_PATH,
-    dhi_model_path: Path = DEFAULT_DHI_MODEL_PATH,
+    dni_model_path: Path | None = DEFAULT_DNI_MODEL_PATH,
+    dhi_model_path: Path | None = DEFAULT_DHI_MODEL_PATH,
     dni_column: str | None = None,
     dhi_column: str | None = None,
     ghi_column: str | None = None,
@@ -199,13 +382,43 @@ def load_tracker_data(
 
     data = pd.DataFrame({"timestamp": timestamps})
     resolved_columns: dict[str, str] = {"timestamp": timestamp_column}
+
+    # Resolve state columns individually. Required columns (solar geometry) must
+    # exist; optional columns that are absent are filled with a documented
+    # constant and reported so the fixed observation schema is preserved.
+    missing_required: list[str] = []
+    imputed_state_columns: list[str] = []
     for canonical_name, aliases in STATE_COLUMN_ALIASES.items():
-        source_column = _resolve_column(lookup, aliases, canonical_name)
-        assert source_column is not None
-        data[canonical_name] = pd.to_numeric(
-            raw[source_column], errors="coerce"
+        source_column = _resolve_column(
+            lookup, aliases, canonical_name, required=False
         )
-        resolved_columns[canonical_name] = source_column
+        if source_column is not None:
+            data[canonical_name] = pd.to_numeric(
+                raw[source_column], errors="coerce"
+            )
+            resolved_columns[canonical_name] = source_column
+        elif canonical_name in REQUIRED_STATE_COLUMNS:
+            missing_required.append(canonical_name)
+        else:
+            data[canonical_name] = DEFAULT_MISSING_COLUMN_FILL
+            imputed_state_columns.append(canonical_name)
+
+    if missing_required:
+        raise ValueError(
+            "Dataset is missing required state columns that cannot be "
+            f"imputed: {missing_required}. Available columns: "
+            f"{raw.columns.tolist()}. Select a dataset that contains them."
+        )
+    if imputed_state_columns:
+        warnings.warn(
+            "Dataset is missing optional state columns; filling them with "
+            f"{DEFAULT_MISSING_COLUMN_FILL} (recorded as imputed): "
+            f"{imputed_state_columns}.",
+            stacklevel=2,
+        )
+        resolved_columns["imputed_state_columns"] = json.dumps(
+            imputed_state_columns
+        )
 
     if bool(dni_column) != bool(dhi_column):
         raise ValueError(
@@ -223,35 +436,78 @@ def load_tracker_data(
         predicted_dni = pd.to_numeric(raw[selected_dni], errors="coerce")
         predicted_dhi = pd.to_numeric(raw[selected_dhi], errors="coerce")
         xgboost_feature_sources: dict[str, str] = {}
-    elif allow_clear_sky_fallback:
-        selected_dni = _resolve_column(
-            lookup, CLEAR_SKY_COLUMN_ALIASES["dni"], "clear-sky DNI"
-        )
-        selected_dhi = _resolve_column(
-            lookup, CLEAR_SKY_COLUMN_ALIASES["dhi"], "clear-sky DHI"
-        )
-        predicted_dni = pd.to_numeric(raw[selected_dni], errors="coerce")
-        predicted_dhi = pd.to_numeric(raw[selected_dhi], errors="coerce")
-        irradiance_source = "clear_sky_development_fallback"
-        xgboost_feature_sources = {}
-        warnings.warn(
-            "Using clear-sky DNI/DHI for a development-only run instead of "
-            "the configured XGBoost regressors.",
-            stacklevel=2,
-        )
     else:
-        predicted_dni, predicted_dhi, xgboost_feature_sources = (
-            _predict_xgboost_irradiance(
-                raw,
-                dni_model_path,
-                dhi_model_path,
-            )
+        # XGBoost for whichever models were selected; clear-sky fallback for the
+        # irradiance whose model was not selected (or for both when none are).
+        if allow_clear_sky_fallback:
+            dni_model_path = None
+            dhi_model_path = None
+        xgb_dni, xgb_dhi, xgboost_feature_sources, missing_features = (
+            _predict_xgboost_irradiance(raw, dni_model_path, dhi_model_path)
         )
-        selected_dni = f"XGBoost ({dni_model_path.name})"
-        selected_dhi = f"XGBoost ({dhi_model_path.name})"
-        irradiance_source = "xgboost_prediction"
-        resolved_columns["dni_model_path"] = str(dni_model_path.resolve())
-        resolved_columns["dhi_model_path"] = str(dhi_model_path.resolve())
+        if missing_features:
+            resolved_columns["xgboost_missing_features"] = json.dumps(
+                missing_features
+            )
+
+        clear_sky_dni = _resolve_column(
+            lookup,
+            CLEAR_SKY_COLUMN_ALIASES["dni"],
+            "clear-sky DNI",
+            required=False,
+        )
+        clear_sky_dhi = _resolve_column(
+            lookup,
+            CLEAR_SKY_COLUMN_ALIASES["dhi"],
+            "clear-sky DHI",
+            required=False,
+        )
+
+        if xgb_dni is not None:
+            predicted_dni = xgb_dni
+            selected_dni = f"XGBoost ({dni_model_path.name})"
+            resolved_columns["dni_model_path"] = str(dni_model_path.resolve())
+        else:
+            if clear_sky_dni is None:
+                raise ValueError(
+                    "No DNI XGBoost model selected and dataset has no "
+                    "clear-sky DNI column for the fallback. Available "
+                    f"columns: {raw.columns.tolist()}."
+                )
+            predicted_dni = pd.to_numeric(raw[clear_sky_dni], errors="coerce")
+            selected_dni = f"clear-sky fallback ({clear_sky_dni})"
+
+        if xgb_dhi is not None:
+            predicted_dhi = xgb_dhi
+            selected_dhi = f"XGBoost ({dhi_model_path.name})"
+            resolved_columns["dhi_model_path"] = str(dhi_model_path.resolve())
+        else:
+            if clear_sky_dhi is None:
+                raise ValueError(
+                    "No DHI XGBoost model selected and dataset has no "
+                    "clear-sky DHI column for the fallback. Available "
+                    f"columns: {raw.columns.tolist()}."
+                )
+            predicted_dhi = pd.to_numeric(raw[clear_sky_dhi], errors="coerce")
+            selected_dhi = f"clear-sky fallback ({clear_sky_dhi})"
+
+        if xgb_dni is not None and xgb_dhi is not None:
+            irradiance_source = "xgboost_prediction"
+        elif xgb_dni is None and xgb_dhi is None:
+            irradiance_source = "clear_sky_development_fallback"
+            warnings.warn(
+                "Using clear-sky DNI/DHI for a development-only run instead "
+                "of the configured XGBoost regressors.",
+                stacklevel=2,
+            )
+        else:
+            irradiance_source = "xgboost_dni_clear_sky_dhi" if xgb_dni is not None else "xgboost_dhi_clear_sky_dni"
+            warnings.warn(
+                f"Mixed irradiance source ({irradiance_source}): one component "
+                "uses a clear-sky fallback because its XGBoost model was not "
+                "selected.",
+                stacklevel=2,
+            )
 
     assert selected_dni is not None and selected_dhi is not None
     if irradiance_source == "clear_sky_development_fallback":
@@ -320,14 +576,22 @@ def load_tracker_data(
             )
             data = data.loc[~failed_quality]
 
-    all_iot_missing = data.loc[:, IOT_STATE_COLUMNS].isna().all(axis=1)
-    if all_iot_missing.any():
-        warnings.warn(
-            f"Dropping {int(all_iot_missing.sum()):,} rows with all IoT "
-            "state values missing.",
-            stacklevel=2,
-        )
-        data = data.loc[~all_iot_missing]
+    # Only apply the all-IoT-missing row drop when at least one IoT column was
+    # actually present in the dataset; otherwise every row would be dropped.
+    iot_columns_present = [
+        column
+        for column in IOT_STATE_COLUMNS
+        if column not in imputed_state_columns
+    ]
+    if iot_columns_present:
+        all_iot_missing = data.loc[:, iot_columns_present].isna().all(axis=1)
+        if all_iot_missing.any():
+            warnings.warn(
+                f"Dropping {int(all_iot_missing.sum()):,} rows with all IoT "
+                "state values missing.",
+                stacklevel=2,
+            )
+            data = data.loc[~all_iot_missing]
 
     data = data.loc[_between_times(data["timestamp"], start_time, end_time)]
     data = data.dropna(subset=["_dni", "_dhi"]).sort_values(
