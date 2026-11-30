@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, time
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -240,7 +240,9 @@ def render(selected_key: str = None):
         with col_dt1:
             selected_date = st.date_input("Date", key="irr_date")
         with col_dt2:
-            selected_time = st.time_input("Time", key="irr_time")
+            selected_time = st.time_input(
+                "Time", value=time(10, 0), key="irr_time"
+            )
 
         if selected_date is None or selected_time is None:
             st.warning("Please select both a date and time.")

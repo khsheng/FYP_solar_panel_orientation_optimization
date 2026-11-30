@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, time
 
 import numpy as np
 import pandas as pd
@@ -270,7 +270,7 @@ def render(selected_key: str = None):
         with col_dt1:
             selected_date = st.date_input("Date")
         with col_dt2:
-            selected_time = st.time_input("Time")
+            selected_time = st.time_input("Time", value=time(10, 0))
 
         if selected_date is None or selected_time is None:
             st.warning("Please select both a date and time.")
