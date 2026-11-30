@@ -12,7 +12,6 @@ OUTPUT_PATH = PROJECT_ROOT / "dataset" / "processed" / "pvlib_data.csv"
 TIMEZONE = "Asia/Kuala_Lumpur"
 SITE_LATITUDE = 2.450000762939453
 SITE_LONGITUDE = 102.69999694824219
-SITE_ALTITUDE_M = 0.0
 START = "2026-06-01 00:00:00"
 END = "2026-07-31 23:50:00"
 INTERVAL = "10min"
@@ -30,7 +29,6 @@ def generate_pvlib_data() -> Path:
         latitude=SITE_LATITUDE,
         longitude=SITE_LONGITUDE,
         tz=TIMEZONE,
-        altitude=SITE_ALTITUDE_M,
     )
     solar_position = location.get_solarposition(timestamps)
     clear_sky = location.get_clearsky(

@@ -62,8 +62,7 @@ def calculate_poa_components(
 ) -> dict[str, float]:
     """Calculate GB, GD, GR, and GTI with pvlib's isotropic model."""
     pvlib = _load_pvlib()
-    solar_altitude = float(row["solar_altitude"])
-    solar_zenith = float(np.clip(90.0 - solar_altitude, 0.0, 180.0))
+    solar_zenith = float(np.clip(row["solar_altitude"], 0.0, 180.0))
     dni = max(float(row["_dni"]), 0.0)
     dhi = max(float(row["_dhi"]), 0.0)
     ghi_value = float(row["_ghi"])

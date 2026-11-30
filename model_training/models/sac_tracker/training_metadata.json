@@ -46,7 +46,7 @@
     "dhi_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\dhi_xgb.json",
     "reward_dni": "XGBoost (dni_xgb.json)",
     "reward_dhi": "XGBoost (dhi_xgb.json)",
-    "xgboost_feature_sources": "{\"AOT\": \"AOT\", \"CLER_23\": \"CLER_23\", \"CLOT\": \"CLOT\", \"CLTH\": \"CLTH\", \"CLTYPE\": \"CLTYPE\", \"Clearsky DHI\": \"DHI clear\", \"Clearsky DNI\": \"DNI clear\", \"Clearsky GHI\": \"GHI clear\", \"Relative Humidity\": \"hum\", \"Solar Azimuth Angle\": \"Az sun\", \"Solar Zenith Angle\": \"90 - Alt sun\", \"Temperature\": \"temp\"}",
+    "xgboost_feature_sources": "{\"AOT\": \"AOT\", \"CLER_23\": \"CLER_23\", \"CLOT\": \"CLOT\", \"CLTH\": \"CLTH\", \"CLTYPE\": \"CLTYPE\", \"Clearsky DHI\": \"DHI clear\", \"Clearsky DNI\": \"DNI clear\", \"Clearsky GHI\": \"GHI clear\", \"Relative Humidity\": \"hum\", \"Solar Azimuth Angle\": \"Az sun\", \"Solar Zenith Angle\": \"Alt sun\", \"Temperature\": \"temp\"}",
     "irradiance_source": "xgboost_prediction",
     "irradiance_dni": "XGBoost (dni_xgb.json)",
     "irradiance_dhi": "XGBoost (dhi_xgb.json)"
@@ -86,9 +86,9 @@
       2207.9,
       2253.9,
       298.94639994146513,
-      60.36578262560623,
-      325.4362487792969,
-      289.8182067871094
+      60.3657531390798,
+      334.14971923828125,
+      233.819580078125
     ],
     "means": [
       7.262431554435994,
@@ -106,9 +106,9 @@
       1864.265184669997,
       1833.3541874819268,
       179.91875087390406,
-      58.986327761990545,
-      365.41536561075344,
-      292.1082031536196
+      58.986295547027275,
+      363.55034879400137,
+      230.0437759444603
     ],
     "standard_deviations": [
       4.119266027338366,
@@ -126,9 +126,9 @@
       1192.6611491898423,
       1177.154711601643,
       141.64847871911803,
-      8.526246131485536,
-      203.27556634853764,
-      80.293243863506
+      8.526257440690744,
+      208.03454386845928,
+      50.890925109166695
     ]
   },
   "state_missing_fractions": {

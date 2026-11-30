@@ -81,9 +81,6 @@ def _numeric_input(
 def _feature_row(environment: Mapping[str, object]) -> pd.DataFrame:
     """Map dataset columns to the exact ordered model feature schema."""
     altitude = _numeric_input(environment, "Alt sun")
-    zenith = 90.0 - altitude
-    if not 0.0 <= zenith <= 180.0:
-        raise ValueError("Solar altitude must imply a zenith angle in [0, 180]")
 
     azimuth = _numeric_input(environment, "Az sun")
     if not 0.0 <= azimuth <= 360.0:
@@ -95,7 +92,7 @@ def _feature_row(environment: Mapping[str, object]) -> pd.DataFrame:
         "Clearsky DNI": "DNI clear",
         "Clearsky GHI": "GHI clear",
         "Relative Humidity": "hum",
-        "Solar Zenith Angle": None,
+        "Solar Altitude Angle": None,
         "Solar Azimuth Angle": None,
         "CLOT": "CLOT",
         "CLTH": "CLTH",
@@ -107,8 +104,8 @@ def _feature_row(environment: Mapping[str, object]) -> pd.DataFrame:
     values = {}
     for feature in MODEL_FEATURES:
         source = source_columns[feature]
-        if feature == "Solar Zenith Angle":
-            values[feature] = zenith
+        if feature == "Solar Altitude Angle":
+            values[feature] = altitude
         elif feature == "Solar Azimuth Angle":
             values[feature] = azimuth
         else:
