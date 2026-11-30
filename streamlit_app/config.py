@@ -100,7 +100,6 @@ PAGES = {
     "sac_optimisation": "3. Solar Panel Orientation Optimisation",
     "irradiance_prediction": "4. Irradiance Prediction",
     "performance_evaluation": "5. Performance Evaluation",
-    "about": "6. About the Project",
 }
 
 IRRADIANCE_MODELS = {

@@ -62,12 +62,13 @@ def calculate_poa_components(
 ) -> dict[str, float]:
     """Calculate GB, GD, GR, and GTI with pvlib's isotropic model."""
     pvlib = _load_pvlib()
-    solar_zenith = float(np.clip(row["solar_altitude"], 0.0, 180.0))
+    solar_altitude = float(np.clip(row["solar_altitude"], 0.0, 90.0))
+    solar_zenith = 90.0 - solar_altitude
     dni = max(float(row["_dni"]), 0.0)
     dhi = max(float(row["_dhi"]), 0.0)
     ghi_value = float(row["_ghi"])
     if not np.isfinite(ghi_value):
-        horizontal_projection = max(np.cos(np.deg2rad(solar_zenith)), 0.0)
+        horizontal_projection = max(np.sin(np.deg2rad(solar_altitude)), 0.0)
         ghi_value = dni * horizontal_projection + dhi
     ghi = max(ghi_value, 0.0)
 

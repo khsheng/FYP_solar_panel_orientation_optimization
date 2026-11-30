@@ -6,7 +6,6 @@ import streamlit as st
 
 from components.nav import render_sidebar
 from config import PAGES
-from page_modules.about import render as about_render
 from page_modules.dashboard import render as dashboard_render
 from page_modules.environmental_data import render as environmental_data_render
 from page_modules.irradiance_prediction import render as irradiance_prediction_render
@@ -19,8 +18,12 @@ PAGE_MODULES = {
     "sac_optimisation": sac_optimisation_render,
     "irradiance_prediction": irradiance_prediction_render,
     "performance_evaluation": performance_evaluation_render,
-    "about": about_render,
 }
+
+# Keep cached navigation config aligned with the pages this app can render.
+for page_key in tuple(PAGES):
+    if page_key not in PAGE_MODULES:
+        del PAGES[page_key]
 
 
 def main() -> None:
@@ -31,7 +34,13 @@ def main() -> None:
         initial_sidebar_state="expanded",
     )
 
+    if st.session_state.get("selected_page") not in PAGE_MODULES:
+        st.session_state.pop("selected_page", None)
+
     selected_key = render_sidebar()
+    if selected_key not in PAGE_MODULES:
+        selected_key = next(iter(PAGE_MODULES))
+        st.session_state["selected_page"] = selected_key
 
     st.title(PAGES[selected_key])
 

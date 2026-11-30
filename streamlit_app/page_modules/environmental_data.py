@@ -66,13 +66,20 @@ def render(selected_key: str = None):
     selected_date = st.selectbox(
         "Select date",
         options=available_dates,
-        index=len(available_dates) - 1,
+        index=len(available_dates) - 2,
     )
 
     day_df = filter_by_date(df, "Datetime", selected_date)
 
+    # Quality filter: exclude raining records and records with invalid
+    # (negative) Himawari-8 cloud property values.
+    day_df = day_df[~day_df["rain_detected"].astype(bool)]
+    for col in ["CLOT", "CLTH", "CLER_23"]:
+        if col in day_df.columns:
+            day_df = day_df[pd.to_numeric(day_df[col], errors="coerce") >= 0]
+
     if day_df.empty:
-        st.info("No data available for the selected date.")
+        st.info("No quality-approved data available for the selected date.")
         return
 
     st.caption(f"Showing {len(day_df)} records for {selected_date}")

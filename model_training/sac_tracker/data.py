@@ -103,8 +103,9 @@ def _predict_xgboost_irradiance(
                 ("Alt sun", "Solar Altitude", "solar_altitude"),
                 "solar altitude for XGBoost input",
             )
-            values = pd.to_numeric(raw[altitude_column], errors="coerce")
-            source_columns[feature_name] = altitude_column
+            solar_altitude = pd.to_numeric(raw[altitude_column], errors="coerce")
+            values = 90.0 - solar_altitude
+            source_columns[feature_name] = f"90 - {altitude_column}"
         elif feature_name.strip().casefold() == "clearsky ghi":
             dni_column = _resolve_column(
                 lookup,
@@ -125,11 +126,11 @@ def _predict_xgboost_irradiance(
             dhi_values = pd.to_numeric(raw[dhi_column], errors="coerce")
             solar_altitude = pd.to_numeric(raw[altitude_column], errors="coerce")
             horizontal_projection = np.maximum(
-                np.cos(np.deg2rad(solar_altitude)), 0.0
+                np.sin(np.deg2rad(solar_altitude)), 0.0
             )
             values = dni_values * horizontal_projection + dhi_values
             source_columns[feature_name] = (
-                f"{dni_column} * max(cos({altitude_column}), 0) "
+                f"{dni_column} * max(sin({altitude_column}), 0) "
                 f"+ {dhi_column}"
             )
         else:

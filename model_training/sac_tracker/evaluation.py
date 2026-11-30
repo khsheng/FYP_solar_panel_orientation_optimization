@@ -112,7 +112,7 @@ def evaluate_baselines(
             )
             target_tilt = float(
                 np.clip(
-                    row["solar_altitude"],
+                    90.0 - row["solar_altitude"],
                     config.tilt_min,
                     config.tilt_max,
                 )
