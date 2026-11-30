@@ -133,8 +133,20 @@ def render(selected_key: str = None):
     st.divider()
 
     section_header("Data Preview", f"First 50 rows for {selected_date}.")
+    preview_columns = [
+        column
+        for column in day_df.columns
+        if column
+        not in (
+            "valid_observations",
+            "rain_detected_count",
+            "data_quality_pass",
+            "non_raining_percentage",
+            "rain_detected",
+        )
+    ]
     st.dataframe(
-        day_df.head(50),
+        day_df[preview_columns].head(50),
         use_container_width=True,
         hide_index=True,
     )
