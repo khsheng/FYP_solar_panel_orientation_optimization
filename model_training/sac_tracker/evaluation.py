@@ -51,7 +51,7 @@ def _baseline_record(
     cell_temperature, dc_power = calculate_pv_output(
         poa["gti_w_m2"], ambient_temperature, config
     )
-    azimuth_movement = abs(panel_azimuth - previous_azimuth)
+    azimuth_movement = abs((panel_azimuth - previous_azimuth + 180.0) % 360.0 - 180.0)
     tilt_movement = abs(panel_tilt - previous_tilt)
     return {
         "strategy": strategy,
@@ -117,17 +117,15 @@ def evaluate_baselines(
                     config.tilt_max,
                 )
             )
+            azimuth_delta = (target_azimuth - previous_azimuth + 180.0) % 360.0 - 180.0
             tracker_azimuth = float(
-                np.clip(
-                    previous_azimuth
-                    + np.clip(
-                        target_azimuth - previous_azimuth,
-                        -config.max_azimuth_change,
-                        config.max_azimuth_change,
-                    ),
-                    config.azimuth_min,
-                    config.azimuth_max,
-                )
+                (previous_azimuth
+                 + np.clip(
+                     azimuth_delta,
+                     -config.max_azimuth_change,
+                     config.max_azimuth_change,
+                 ))
+                % 360.0
             )
             tracker_tilt = float(
                 np.clip(
