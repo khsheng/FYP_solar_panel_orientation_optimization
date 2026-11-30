@@ -18,7 +18,7 @@ DEFAULT_DATA_PATH = (
     / "dataset"
     / "processed"
     / "combined"
-    / "experiment_CLP_2026_withoutARP_combined.csv"
+    / "experiment_CLP_2026_combined.csv"
 )
 
 
@@ -88,6 +88,7 @@ STATE_COLUMN_ALIASES: dict[str, tuple[str, ...]] = {
     "cot": ("COT", "CLOT", "cloud_optical_thickness"),
     "cer": ("CER", "CLER_23", "cloud_effective_radius"),
     "cloud_type": ("CLTYPE", "Cloud Type", "cloud_type"),
+    "aot": ("AOT", "aerosol_optical_thickness"),
     "pv_voltage": ("voltage", "PV Voltage", "pv_voltage"),
     "pv_current": ("current", "PV Current", "pv_current"),
     "pv_power": ("power", "PV Power", "pv_power"),

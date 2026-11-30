@@ -1,0 +1,107 @@
+{
+  "data_path": "C:\\FYP\\coding\\dataset\\processed\\combined\\experiment_CLP_2026_withoutLocal_combined.csv",
+  "state_columns": [
+    "cth_km",
+    "cot",
+    "cer",
+    "cloud_type",
+    "solar_azimuth",
+    "solar_altitude",
+    "irradiance_dni",
+    "irradiance_dhi"
+  ],
+  "panel_state_columns": [
+    "panel_azimuth",
+    "panel_tilt"
+  ],
+  "resolved_input_columns": {
+    "timestamp": "Datetime",
+    "cth_km": "CLTH",
+    "cot": "CLOT",
+    "cer": "CLER_23",
+    "cloud_type": "CLTYPE",
+    "solar_azimuth": "Az sun",
+    "solar_altitude": "Alt sun",
+    "reward_ghi": "GHI clear",
+    "reward_dni": "DNI clear",
+    "reward_dhi": "DHI clear",
+    "xgboost_feature_sources": "{}",
+    "irradiance_source": "clear_sky_development_fallback",
+    "irradiance_dni": "DNI clear",
+    "irradiance_dhi": "DHI clear"
+  },
+  "tracker_config": {
+    "interval_minutes": 10,
+    "initial_azimuth": 90.0,
+    "initial_tilt": 45.0,
+    "azimuth_min": 0.0,
+    "azimuth_max": 360.0,
+    "tilt_min": 0.0,
+    "tilt_max": 90.0,
+    "max_azimuth_change": 30.0,
+    "max_tilt_change": 15.0,
+    "ground_albedo": 0.2,
+    "reward_scale": 1.0,
+    "pdc0_w": 240.0,
+    "gamma_pdc": -0.0045,
+    "reference_temperature_c": 25.0,
+    "noct_c": 45.0,
+    "ross_irradiance_reference_w_m2": 800.0
+  },
+  "normalizer": {
+    "medians": [
+      7.115000247955322,
+      3.6599998474121094,
+      27.1299991607666,
+      2.0,
+      62.18386927335297,
+      60.015448050649006,
+      738.5058511241394,
+      163.70414510359217
+    ],
+    "means": [
+      7.413710373042743,
+      9.149438351265657,
+      31.06456460311766,
+      3.347423277359583,
+      175.60479258980484,
+      58.56945803679497,
+      727.3589002539863,
+      160.91201022699914
+    ],
+    "standard_deviations": [
+      4.283797083522888,
+      16.6558406519592,
+      17.184619305318844,
+      2.5793202393788555,
+      140.72858335242736,
+      9.066207135205595,
+      33.341407703849285,
+      9.096785265965892
+    ]
+  },
+  "state_missing_fractions": {
+    "cth_km": 0.17676537585421412,
+    "cot": 0.17676537585421412,
+    "cer": 0.571753986332574,
+    "cloud_type": 0.0,
+    "solar_azimuth": 0.0,
+    "solar_altitude": 0.0,
+    "irradiance_dni": 0.0,
+    "irradiance_dhi": 0.0
+  },
+  "train_start": "2026-06-01T10:00:00+08:00",
+  "train_end": "2026-07-18T16:00:00+08:00",
+  "test_start": "2026-07-19T10:00:00+08:00",
+  "test_end": "2026-07-31T16:00:00+08:00",
+  "sac_hyperparameters": {
+    "timesteps": 10000,
+    "learning_rate": 0.0003,
+    "buffer_size": 10000,
+    "learning_starts": 1000,
+    "batch_size": 256,
+    "tau": 0.005,
+    "gamma": 0.99,
+    "seed": 42
+  }
+}
