@@ -116,6 +116,7 @@ def _build_xgb_feature_row(
     clearsky_ghi: float,
     solar_zenith_angle: float,
     solar_azimuth_angle: float,
+    aot: float,
 ) -> pd.DataFrame:
     """Build a single-row DataFrame in the exact XGB MODEL_FEATURES order.
 
@@ -135,6 +136,8 @@ def _build_xgb_feature_row(
         cer_23,
         cltype,
     ]
+    if "AOT" in XGB_FEATURE_ORDER:
+        values.append(aot)
     return pd.DataFrame(
         [values], columns=list(XGB_FEATURE_ORDER), dtype=np.float64
     )
@@ -152,6 +155,7 @@ def predict_xgb_dni_dhi(
     clearsky_ghi: float,
     solar_zenith_angle: float,
     solar_azimuth_angle: float,
+    aot: float = float("nan"),
 ) -> Tuple[float, float]:
     """Predict DNI and DHI with the XGBoost models."""
     dni_model, dhi_model = load_xgb_models()
@@ -167,6 +171,7 @@ def predict_xgb_dni_dhi(
         clearsky_ghi,
         solar_zenith_angle,
         solar_azimuth_angle,
+        aot,
     )
     matrix = xgb.DMatrix(features, feature_names=list(XGB_FEATURE_ORDER))
     dni = float(dni_model.predict(matrix)[0])
@@ -202,6 +207,7 @@ def _build_rf_ann_feature_row(
     clearsky_ghi: float,
     solar_zenith_angle: float,
     solar_azimuth_angle: float,
+    aot: float,
 ) -> pd.DataFrame:
     """Build a single-row DataFrame in RF/ANN feature_columns order."""
     values = [
@@ -217,6 +223,8 @@ def _build_rf_ann_feature_row(
         cer_23,
         cltype,
     ]
+    if "AOT" in RF_ANN_FEATURE_ORDER:
+        values.append(aot)
     return pd.DataFrame([values], columns=list(RF_ANN_FEATURE_ORDER), dtype=np.float64)
 
 
@@ -233,6 +241,7 @@ def predict_rf_ann_dni_dhi(
     clearsky_ghi: float,
     solar_zenith_angle: float,
     solar_azimuth_angle: float,
+    aot: float = float("nan"),
 ) -> Tuple[float, float]:
     """Predict DNI and DHI with Random Forest or ANN.
 
@@ -256,6 +265,7 @@ def predict_rf_ann_dni_dhi(
         clearsky_ghi,
         solar_zenith_angle,
         solar_azimuth_angle,
+        aot,
     )
     prediction = model.predict(features)
     prediction = np.asarray(prediction, dtype=np.float64).reshape(-1)
@@ -279,16 +289,17 @@ def predict_irradiance_dni_dhi(
     clearsky_ghi: float,
     solar_zenith_angle: float,
     solar_azimuth_angle: float,
+    aot: float = float("nan"),
 ) -> Tuple[float, float]:
     """Predict DNI and DHI using the selected irradiance model."""
     if model_name == "xgboost":
         return predict_xgb_dni_dhi(
             temperature, relative_humidity, clot, clth, cer_23, cltype,
             clearsky_dhi, clearsky_dni, clearsky_ghi,
-            solar_zenith_angle, solar_azimuth_angle,
+            solar_zenith_angle, solar_azimuth_angle, aot,
         )
     return predict_rf_ann_dni_dhi(
         model_name, temperature, relative_humidity, clot, clth, cer_23, cltype,
         clearsky_dhi, clearsky_dni, clearsky_ghi,
-        solar_zenith_angle, solar_azimuth_angle,
+        solar_zenith_angle, solar_azimuth_angle, aot,
     )

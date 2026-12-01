@@ -12,7 +12,7 @@ SITE_LATITUDE = 2.450000762939453
 SITE_LONGITUDE = 102.69999694824219
 SITE_ALTITUDE_M = 0.0
 
-is_withoutARP = True
+is_withoutARP = False
 SELECTED_DATASET_NAME: str = ""
 if is_withoutARP:
     SELECTED_DATASET_NAME: str = "_withoutARP"
@@ -80,51 +80,91 @@ TILT_MIN = 0.0
 TILT_MAX = 90.0
 
 # --- XGBoost model feature order (exact, from predict.py MODEL_FEATURES) ---
-XGB_FEATURE_ORDER = (
-    "Temperature",
-    "Clearsky DHI",
-    "Clearsky DNI",
-    "Clearsky GHI",
-    "Relative Humidity",
-    "Solar Zenith Angle",
-    "Solar Azimuth Angle",
-    "CLOT",
-    "CLTH",
-    "CLER_23",
-    "CLTYPE",
-)
+# With ARP: includes AOT. Without ARP: excludes AOT (imputed as NaN at inference).
+if is_withoutARP:
+    XGB_FEATURE_ORDER = (
+        "Temperature",
+        "Clearsky DHI",
+        "Clearsky DNI",
+        "Clearsky GHI",
+        "Relative Humidity",
+        "Solar Zenith Angle",
+        "Solar Azimuth Angle",
+        "CLOT",
+        "CLTH",
+        "CLER_23",
+        "CLTYPE",
+    )
+else:
+    XGB_FEATURE_ORDER = (
+        "Temperature",
+        "Clearsky DHI",
+        "Clearsky DNI",
+        "Clearsky GHI",
+        "Relative Humidity",
+        "Solar Zenith Angle",
+        "Solar Azimuth Angle",
+        "CLOT",
+        "CLTH",
+        "CLER_23",
+        "CLTYPE",
+        "AOT",
+    )
 
-# RF / ANN model feature order (same 12 features as XGB)
+# RF / ANN model feature order (same 12 features as XGB for withoutARP, 13 for withARP)
 RF_ANN_FEATURE_ORDER = XGB_FEATURE_ORDER
 
 # SAC observation schema (exact order, from config.STATE_COLUMNS + PANEL_STATE_COLUMNS).
-# This is the RAW physical input order (20 values). At inference the panel
-# azimuth is encoded as (sin, cos) before being fed to the model, so the model
-# itself consumes 21 values: 18 exogenous + sin(azimuth) + cos(azimuth) + tilt.
-# Note: AOT is included as a placeholder (NaN) since the model was trained with it,
-# but the _withoutARP dataset doesn't have AOT. The normalizer fills NaN with training median.
-SAC_OBSERVATION_ORDER = (
-    "cth_km",
-    "cot",
-    "cer",
-    "cloud_type",
-    "aot",
-    "pv_voltage",
-    "pv_current",
-    "pv_power",
-    "ambient_temperature",
-    "relative_humidity",
-    "ldr_north",
-    "ldr_south",
-    "ldr_east",
-    "ldr_west",
-    "solar_azimuth",
-    "solar_altitude",
-    "irradiance_dni",
-    "irradiance_dhi",
-    "panel_azimuth",
-    "panel_tilt",
-)
+# With ARP: 20 exogenous values (includes AOT). Without ARP: 19 exogenous (AOT as NaN placeholder).
+# At inference the panel azimuth is encoded as (sin, cos) so the model consumes:
+#   - withARP: 21 values (19 exogenous + sin/cos azimuth + tilt)
+#   - withoutARP: 20 values (18 exogenous + sin/cos azimuth + tilt)
+if is_withoutARP:
+    SAC_OBSERVATION_ORDER = (
+        "cth_km",
+        "cot",
+        "cer",
+        "cloud_type",
+        "aot",  # Placeholder NaN - normalizer fills with training median
+        "pv_voltage",
+        "pv_current",
+        "pv_power",
+        "ambient_temperature",
+        "relative_humidity",
+        "ldr_north",
+        "ldr_south",
+        "ldr_east",
+        "ldr_west",
+        "solar_azimuth",
+        "solar_altitude",
+        "irradiance_dni",
+        "irradiance_dhi",
+        "panel_azimuth",
+        "panel_tilt",
+    )
+else:
+    SAC_OBSERVATION_ORDER = (
+        "cth_km",
+        "cot",
+        "cer",
+        "cloud_type",
+        "aot",  # Actual AOT value from dataset
+        "pv_voltage",
+        "pv_current",
+        "pv_power",
+        "ambient_temperature",
+        "relative_humidity",
+        "ldr_north",
+        "ldr_south",
+        "ldr_east",
+        "ldr_west",
+        "solar_azimuth",
+        "solar_altitude",
+        "irradiance_dni",
+        "irradiance_dhi",
+        "panel_azimuth",
+        "panel_tilt",
+    )
 
 # Irradiance state columns predicted by XGB and fed into SAC observation
 IRRADIANCE_STATE_COLUMNS = ("irradiance_dni", "irradiance_dhi")

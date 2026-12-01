@@ -10,7 +10,7 @@ import streamlit as st
 
 from components.charts import empty_chart
 from components.metrics import metric_card, section_header
-from config import IRRADIANCE_MODELS
+from config import IRRADIANCE_MODELS, is_withoutARP
 from utils.data import load_combined_data, filter_by_date
 from utils.models import predict_irradiance_dni_dhi
 from utils.pvlib_calc import calculate_solar_position_and_clearsky
@@ -24,6 +24,9 @@ USER_INPUT_FIELDS = [
     ("cltype", "Cloud Type CLTYPE", 3.0, 0.0, 10.0),
 ]
 
+if not is_withoutARP:
+    USER_INPUT_FIELDS.append(("aot", "Aerosol Optical Thickness AOT", 0.25, 0.0, 2.0))
+
 DATASET_COLUMN_MAP = {
     "temperature": "temp",
     "relative_humidity": "hum",
@@ -32,6 +35,9 @@ DATASET_COLUMN_MAP = {
     "cer_23": "CLER_23",
     "cltype": "CLTYPE",
 }
+
+if not is_withoutARP:
+    DATASET_COLUMN_MAP["aot"] = "AOT"
 
 
 def _render_pvlib_results(pvlib_result: dict) -> None:
@@ -95,6 +101,7 @@ def _render_prediction_results(
                 clth=user_values["clth"],
                 cer_23=user_values["cer_23"],
                 cltype=user_values["cltype"],
+                aot=user_values.get("aot", float("nan")),
                 clearsky_dhi=pvlib_result["clearsky_dhi"],
                 clearsky_dni=pvlib_result["clearsky_dni"],
                 clearsky_ghi=pvlib_result["clearsky_ghi"],
@@ -113,6 +120,8 @@ def _render_prediction_results(
                 ("CLER_23 (\u00b5m)", f"{user_values['cer_23']:.2f}"),
                 ("CLTYPE", f"{user_values['cltype']:.2f}"),
             ]
+            if not is_withoutARP:
+                display_inputs.append(("AOT", f"{user_values['aot']:.2f}"))
             for idx, (label, value) in enumerate(display_inputs):
                 with input_cols[idx % 4]:
                     metric_card(label, value)

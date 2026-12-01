@@ -9,9 +9,12 @@ import streamlit as st
 from components.charts import multi_line_chart, empty_chart
 from components.metrics import metric_row, section_header
 from utils.data import load_combined_data, filter_by_date
+from config import is_withoutARP
 
 
 CLOUD_FEATURES = ["CLOT", "CLTH", "CLER_23", "CLTYPE"]
+if not is_withoutARP:
+    CLOUD_FEATURES.append("AOT")
 IRRADIANCE_FEATURES = ["DNI clear", "DHI clear", "GHI clear"]
 SOLAR_POSITION_FEATURES = ["Az sun", "Alt sun"]
 SENSOR_FEATURES = ["temp", "hum", "voltage", "current", "power"]

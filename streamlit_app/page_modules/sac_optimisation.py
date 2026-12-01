@@ -19,6 +19,7 @@ from config import (
     SAC_OBSERVATION_ORDER,
     TILT_MAX,
     TILT_MIN,
+    is_withoutARP,
 )
 from utils.data import load_combined_data, filter_by_date
 from utils.models import predict_irradiance_dni_dhi, predict_sac_action
@@ -31,6 +32,12 @@ USER_INPUT_FIELDS = [
     ("cot", "Cloud Optical Thickness COT", 10.0, 0.0, 100.0),
     ("cer", "Cloud Effective Radius CER (\u00b5m)", 15.0, 0.0, 50.0),
     ("cloud_type", "Cloud Type CLTYPE", 3.0, 0.0, 10.0),
+]
+
+if not is_withoutARP:
+    USER_INPUT_FIELDS.append(("aot", "Aerosol Optical Thickness AOT", 0.25, 0.0, 2.0))
+
+USER_INPUT_FIELDS.extend([
     ("pv_voltage", "PV Voltage (V)", 5.0, 0.0, 50.0),
     ("pv_current", "PV Current (A)", 50.0, 0.0, 200.0),
     ("pv_power", "PV Power (W)", 250.0, 0.0, 1000.0),
@@ -38,7 +45,7 @@ USER_INPUT_FIELDS = [
     ("ldr_south", "LDR South", 1500.0, 0.0, 5000.0),
     ("ldr_east", "LDR East", 1800.0, 0.0, 5000.0),
     ("ldr_west", "LDR West", 2200.0, 0.0, 5000.0),
-]
+])
 
 DATASET_COLUMN_MAP = {
     "ambient_temperature": "temp",
@@ -47,6 +54,12 @@ DATASET_COLUMN_MAP = {
     "cot": "CLOT",
     "cer": "CLER_23",
     "cloud_type": "CLTYPE",
+}
+
+if not is_withoutARP:
+    DATASET_COLUMN_MAP["aot"] = "AOT"
+
+DATASET_COLUMN_MAP.update({
     "pv_voltage": "voltage",
     "pv_current": "current",
     "pv_power": "power",
@@ -54,7 +67,7 @@ DATASET_COLUMN_MAP = {
     "ldr_south": "ldr2",
     "ldr_east": "ldr3",
     "ldr_west": "ldr4",
-}
+})
 
 
 def _render_pvlib_results(pvlib_result: dict) -> None:
@@ -121,6 +134,7 @@ def _render_sac_recommendation(
             clth=user_values["cth_km"],
             cer_23=user_values["cer"],
             cltype=user_values["cloud_type"],
+            aot=user_values.get("aot", float("nan")),
             clearsky_dhi=pvlib_result["clearsky_dhi"],
             clearsky_dni=pvlib_result["clearsky_dni"],
             clearsky_ghi=pvlib_result["clearsky_ghi"],
@@ -158,7 +172,7 @@ def _render_sac_recommendation(
             user_values["cot"],
             user_values["cer"],
             user_values["cloud_type"],
-            float("nan"),  # AOT placeholder - dataset doesn't have AOT, normalizer fills with training median
+            float("nan") if is_withoutARP else user_values["aot"],
             user_values["pv_voltage"],
             user_values["pv_current"],
             user_values["pv_power"],

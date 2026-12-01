@@ -66,6 +66,55 @@ def impute_numeric_columns(
     return result, medians
 
 
+def impute_negative_cloud_properties(data: pd.DataFrame) -> pd.DataFrame:
+    """Impute negative values in CLOT, CLTH, CLER_23 with time-of-day median.
+
+    For each cloud property column, negative values are replaced with the median
+    of that column for the same time of day (hour:minute) across all other days.
+    """
+    cloud_columns = ["CLOT", "CLTH", "CLER_23"]
+    result = data.copy()
+
+    for column in cloud_columns:
+        if column not in result.columns:
+            continue
+
+        # Create time-of-day key (hour:minute)
+        time_key = result["Datetime"].dt.strftime("%H:%M")
+
+        # Find negative values
+        negative_mask = result[column] < 0
+        negative_count = int(negative_mask.sum())
+
+        if negative_count == 0:
+            continue
+
+        # Compute median for each time of day using only positive values
+        positive_data = result.loc[result[column] >= 0].copy()
+        if len(positive_data) == 0:
+            print(f"  Warning: No positive values in {column} to compute time-of-day medians")
+            continue
+
+        positive_data["time_key"] = positive_data["Datetime"].dt.strftime("%H:%M")
+        time_medians = positive_data.groupby("time_key")[column].median()
+
+        # Impute negative values with time-of-day median
+        for idx in result[negative_mask].index:
+            key = time_key[idx]
+            if key in time_medians.index and pd.notna(time_medians[key]):
+                result.at[idx, column] = time_medians[key]
+            else:
+                # Fallback to overall median if no time-of-day median available
+                overall_median = result.loc[result[column] >= 0, column].median()
+                if pd.notna(overall_median):
+                    result.at[idx, column] = overall_median
+
+        imputed_count = int(result.loc[negative_mask, column].notna().sum())
+        print(f"  Imputed {imputed_count} negative value(s) in {column!r} with time-of-day median")
+
+    return result
+
+
 def combine_on_datetime(
     sources: tuple[DatasetSource, ...],
     output_filename: str,
@@ -97,6 +146,8 @@ def combine_on_datetime(
     output_path = PROCESSED_DIR / "combined" / output_filename
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
+    # Impute negative cloud properties with time-of-day median
+    combined = impute_negative_cloud_properties(combined)
     combined, _ = impute_numeric_columns(combined)
     combined.to_csv(output_path, index=False)
 

@@ -23,13 +23,13 @@ import numpy as np
 import pandas as pd
 import xgboost as xgb
 
-from config import DATASET_DIR, IRRADIANCE_MODEL_DIR
+from config import DATASET_DIR, IRRADIANCE_MODEL_DIR, DATASET_STEM
 
 # Dataset used by the Streamlit prediction pages (config.DATASET_STEM /
 # predict.SELECTED_DATASET_STEM). One shared dataset keeps the comparison
 # fair: identical inputs, identical chronological test split, identical
 # targets (DNI and DHI, evaluated separately).
-IRRADIANCE_DATASET_STEM = "irradiance_prediction_withoutARP_combined"
+IRRADIANCE_DATASET_STEM = DATASET_STEM
 IRRADIANCE_DATASET_PATH = (
     DATASET_DIR / "processed" / "combined" / f"{IRRADIANCE_DATASET_STEM}.csv"
 )
