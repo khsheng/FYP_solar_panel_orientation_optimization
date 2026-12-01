@@ -41,7 +41,7 @@ def generate_pvlib_data() -> Path:
         {
             "Datetime": timestamps,
             "Az sun": solar_position["azimuth"].to_numpy(),
-            "Alt sun": 90 - solar_position["apparent_elevation"].to_numpy(),
+            "Alt sun": solar_position["apparent_elevation"].to_numpy(),
             "DNI clear": clear_sky["dni"].to_numpy(),
             "DHI clear": clear_sky["dhi"].to_numpy(),
             "GHI clear": clear_sky["ghi"].to_numpy(),
