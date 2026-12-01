@@ -1,4 +1,12 @@
-"""Performance Evaluation page."""
+"""Performance Evaluation page.
+
+Two independent sections, in order:
+
+1. Irradiance Prediction Performance Evaluation - compares XGBoost, ANN,
+   and Random Forest on DNI and DHI using a shared held-out test split.
+2. Solar Panel Orientation Optimisation - preserves the existing SAC /
+   rule-based / fixed-horizontal evaluation functionality.
+"""
 
 from __future__ import annotations
 
@@ -7,12 +15,14 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from components.charts import grouped_bar_chart
 from components.metrics import metric_card, metric_row, section_header
 from utils.data import (
     filter_by_date,
     load_evaluation_metrics,
     load_evaluation_trajectories,
 )
+from utils.irradiance_evaluation import evaluate_all_irradiance_models
 
 STRATEGIES = ["SAC", "Rule-based tracking", "Fixed horizontal"]
 STRATEGY_LABELS = {
@@ -21,6 +31,16 @@ STRATEGY_LABELS = {
     "Fixed horizontal": "Fixed Horizontal",
 }
 INTERVAL_MINUTES = 10
+
+# Display names for the irradiance models compared in Part 1.
+IRRADIANCE_MODEL_LABELS = {
+    "xgboost": "XGBoost",
+    "random_forest": "Random Forest",
+    "ann": "ANN",
+}
+
+# Colours used to distinguish DNI vs DHI in comparison charts.
+TARGET_COLOURS = {"DNI": "#1f77b4", "DHI": "#ff7f0e"}
 
 
 def _actuator_movement_summary(trajectories: pd.DataFrame) -> pd.DataFrame:
@@ -131,9 +151,132 @@ def _actuator_movement_summary(trajectories: pd.DataFrame) -> pd.DataFrame:
     return summary
 
 
-def render(selected_key: str = None):
+def _render_irradiance_evaluation() -> None:
+    """Part 1: Irradiance Prediction Performance Evaluation.
+
+    Compares XGBoost, ANN, and Random Forest on MAE, RMSE, and R² for DNI
+    and DHI. All models are evaluated on the same held-out test split of the
+    same dataset using the same targets and metrics. DNI and DHI are kept
+    separate and never aggregated into a single value.
+    """
     section_header(
-        "Performance Evaluation",
+        "Irradiance Prediction Performance Evaluation",
+        "Comparison of XGBoost, Random Forest, and ANN on DNI and DHI using a "
+        "shared held-out test split. Lower MAE/RMSE is better; higher R² is better.",
+    )
+
+    results = evaluate_all_irradiance_models()
+
+    dataset = results.get("dataset")
+    test_samples = results.get("test_samples")
+    test_fraction = results.get("test_fraction")
+
+    st.caption(
+        f"Evaluation dataset: **{dataset}** | Held-out test split: last "
+        f"{int(test_fraction * 100)}% of timestamps ({test_samples:,} samples) | "
+        "Targets: DNI and DHI evaluated separately | Metrics: MAE (W/m²), "
+        "RMSE (W/m²), R² (unitless)"
+    )
+    st.caption(
+        "All models are loaded from their trained files and evaluated against "
+        "ground-truth values in the shared test split. No illustrative or "
+        "hardcoded results are displayed. Models that cannot be loaded are "
+        "shown as unavailable rather than fabricated."
+    )
+
+    # Build per-target comparison rows and collect models with results
+    # (for charts). DNI and DHI are kept separate; models are never combined
+    # across targets.
+    available_models = []  # models with both DNI and DHI results (for charts)
+    for model_key in ("xgboost", "random_forest", "ann"):
+        model_result = results.get(model_key) or {}
+        label = IRRADIANCE_MODEL_LABELS[model_key]
+        dni = model_result.get("DNI")
+        dhi = model_result.get("DHI")
+        has_both = dni is not None and dhi is not None
+        if has_both:
+            available_models.append((model_key, label, dni, dhi))
+
+    any_result = any(
+        (results.get(model_key) or {}).get(target) is not None
+        for model_key in ("xgboost", "random_forest", "ann")
+        for target in ("DNI", "DHI")
+    )
+
+    if not any_result:
+        st.info(
+            "No irradiance model evaluation results are available. Ensure the "
+            "dataset and trained model files exist under "
+            "model_training/irradiance_prediction/models/."
+        )
+        return
+
+    st.subheader("Comparison Table - MAE, RMSE, and R² by Model and Target")
+    st.caption(
+        "DNI and DHI are evaluated separately. Lower MAE and RMSE indicate "
+        "better performance; higher R² indicates better performance."
+    )
+
+    for target in ("DNI", "DHI"):
+        target_rows = []
+        for model_key in ("xgboost", "random_forest", "ann"):
+            model_result = results.get(model_key) or {}
+            label = IRRADIANCE_MODEL_LABELS[model_key]
+            m = model_result.get(target)
+            target_rows.append(
+                {
+                    "Model": label,
+                    "MAE (W/m²)": f"{m['mae']:.3f}" if m is not None else "N/A",
+                    "RMSE (W/m²)": (
+                        f"{m['rmse']:.3f}" if m is not None else "N/A"
+                    ),
+                    "R²": f"{m['r2']:.3f}" if m is not None else "N/A",
+                }
+            )
+        st.markdown(f"### {target}")
+        st.dataframe(
+            pd.DataFrame(target_rows),
+            use_container_width=True,
+            hide_index=True,
+        )
+
+    if available_models:
+        model_names = [label for _, label, _, _ in available_models]
+        for metric_key, metric_title, y_title in (
+            ("mae", "MAE (W/m²)", "Mean Absolute Error (W/m²)"),
+            ("rmse", "RMSE (W/m²)", "Root Mean Squared Error (W/m²)"),
+            ("r2", "R² (unitless)", "Coefficient of Determination R²"),
+        ):
+            series = {
+                "DNI": [dni[metric_key] for _, _, dni, _ in available_models],
+                "DHI": [dhi[metric_key] for _, _, _, dhi in available_models],
+            }
+            fig = grouped_bar_chart(
+                x=model_names,
+                series=series,
+                title=f"{metric_title} Comparison by Model and Target",
+                x_title="Irradiance Model",
+                y_title=y_title,
+                height=420,
+            )
+            # Apply target-specific colours and value labels on top of bars.
+            for trace, target in zip(fig.data, ("DNI", "DHI")):
+                trace.marker.color = TARGET_COLOURS[target]
+                trace.text = [f"{value:.3f}" for value in trace.y]
+                trace.textposition = "outside"
+            st.plotly_chart(fig, use_container_width=True)
+
+    st.divider()
+
+
+def render(selected_key: str = None):
+    # Part 1: Irradiance Prediction Performance Evaluation (shown first).
+    _render_irradiance_evaluation()
+
+    # Part 2: Solar Panel Orientation Optimisation (existing functionality,
+    # preserved unchanged and kept independent of Part 1).
+    section_header(
+        "Solar Panel Orientation Optimisation",
         "Comparison of SAC-based tracking, rule-based sun tracking, and fixed horizontal.",
     )
 

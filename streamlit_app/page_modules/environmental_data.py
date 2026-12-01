@@ -11,7 +11,7 @@ from components.metrics import metric_row, section_header
 from utils.data import load_combined_data, filter_by_date
 
 
-CLOUD_FEATURES = ["CLOT", "CLTH", "CLER_23", "CLTYPE", "AOT"]
+CLOUD_FEATURES = ["CLOT", "CLTH", "CLER_23", "CLTYPE"]
 IRRADIANCE_FEATURES = ["DNI clear", "DHI clear", "GHI clear"]
 SOLAR_POSITION_FEATURES = ["Az sun", "Alt sun"]
 SENSOR_FEATURES = ["temp", "hum", "voltage", "current", "power"]

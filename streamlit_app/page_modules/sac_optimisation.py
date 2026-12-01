@@ -31,7 +31,6 @@ USER_INPUT_FIELDS = [
     ("cot", "Cloud Optical Thickness COT", 10.0, 0.0, 100.0),
     ("cer", "Cloud Effective Radius CER (\u00b5m)", 15.0, 0.0, 50.0),
     ("cloud_type", "Cloud Type CLTYPE", 3.0, 0.0, 10.0),
-    ("aot", "Aerosol Optical Thickness AOT", 0.25, 0.0, 2.0),
     ("pv_voltage", "PV Voltage (V)", 5.0, 0.0, 50.0),
     ("pv_current", "PV Current (A)", 50.0, 0.0, 200.0),
     ("pv_power", "PV Power (W)", 250.0, 0.0, 1000.0),
@@ -48,7 +47,6 @@ DATASET_COLUMN_MAP = {
     "cot": "CLOT",
     "cer": "CLER_23",
     "cloud_type": "CLTYPE",
-    "aot": "AOT",
     "pv_voltage": "voltage",
     "pv_current": "current",
     "pv_power": "power",
@@ -123,7 +121,6 @@ def _render_sac_recommendation(
             clth=user_values["cth_km"],
             cer_23=user_values["cer"],
             cltype=user_values["cloud_type"],
-            aot=user_values["aot"],
             clearsky_dhi=pvlib_result["clearsky_dhi"],
             clearsky_dni=pvlib_result["clearsky_dni"],
             clearsky_ghi=pvlib_result["clearsky_ghi"],
@@ -161,7 +158,7 @@ def _render_sac_recommendation(
             user_values["cot"],
             user_values["cer"],
             user_values["cloud_type"],
-            user_values["aot"],
+            float("nan"),  # AOT placeholder - dataset doesn't have AOT, normalizer fills with training median
             user_values["pv_voltage"],
             user_values["pv_current"],
             user_values["pv_power"],
@@ -215,22 +212,6 @@ def _render_sac_recommendation(
                     f"{recommended_tilt:.2f}",
                     delta=f"{delta_tilt:+.2f}\u00b0",
                 )
-
-            st.subheader("SAC Action Details")
-            detail_cols = st.columns(3)
-            with detail_cols[0]:
-                metric_card("Delta Azimuth (\u00b0)", f"{delta_azimuth:+.2f}")
-            with detail_cols[1]:
-                metric_card("Delta Tilt (\u00b0)", f"{delta_tilt:+.2f}")
-            with detail_cols[2]:
-                metric_card("Model Used", IRRADIANCE_MODELS[model_choice])
-
-            st.caption(
-                "Action = SAC policy output (delta azimuth, delta tilt). "
-                "Recommended orientation = current state + action; azimuth is wrapped "
-                f"circularly into [{AZIMUTH_MIN}\u00b0, {AZIMUTH_MAX}\u00b0) and tilt is "
-                f"clipped to [{TILT_MIN}\u00b0, {TILT_MAX}\u00b0]."
-            )
 
         except Exception as exc:
             st.error(f"SAC inference failed: {exc}")

@@ -22,7 +22,6 @@ USER_INPUT_FIELDS = [
     ("clth", "Cloud Top Height CLTH (km)", 5.0, 0.0, 20.0),
     ("cer_23", "Cloud Effective Radius CLER_23 (\u00b5m)", 15.0, 0.0, 100.0),
     ("cltype", "Cloud Type CLTYPE", 3.0, 0.0, 10.0),
-    ("aot", "Aerosol Optical Thickness AOT", 0.25, 0.0, 2.0),
 ]
 
 DATASET_COLUMN_MAP = {
@@ -32,7 +31,6 @@ DATASET_COLUMN_MAP = {
     "clth": "CLTH",
     "cer_23": "CLER_23",
     "cltype": "CLTYPE",
-    "aot": "AOT",
 }
 
 
@@ -97,7 +95,6 @@ def _render_prediction_results(
                 clth=user_values["clth"],
                 cer_23=user_values["cer_23"],
                 cltype=user_values["cltype"],
-                aot=user_values["aot"],
                 clearsky_dhi=pvlib_result["clearsky_dhi"],
                 clearsky_dni=pvlib_result["clearsky_dni"],
                 clearsky_ghi=pvlib_result["clearsky_ghi"],
@@ -115,7 +112,6 @@ def _render_prediction_results(
                 ("CLTH (km)", f"{user_values['clth']:.2f}"),
                 ("CLER_23 (\u00b5m)", f"{user_values['cer_23']:.2f}"),
                 ("CLTYPE", f"{user_values['cltype']:.2f}"),
-                ("AOT", f"{user_values['aot']:.2f}"),
             ]
             for idx, (label, value) in enumerate(display_inputs):
                 with input_cols[idx % 4]:

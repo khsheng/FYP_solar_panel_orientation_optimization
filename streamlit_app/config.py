@@ -12,13 +12,18 @@ SITE_LATITUDE = 2.450000762939453
 SITE_LONGITUDE = 102.69999694824219
 SITE_ALTITUDE_M = 0.0
 
+is_withoutARP = True
+SELECTED_DATASET_NAME: str = ""
+if is_withoutARP:
+    SELECTED_DATASET_NAME: str = "_withoutARP"
+
 # --- Dataset paths ---
 DATASET_DIR = PROJECT_ROOT / "dataset"
 PROCESSED_DIR = DATASET_DIR / "processed"
 COMBINED_DIR = PROCESSED_DIR / "combined"
 PVLIB_DATA_PATH = PROCESSED_DIR / "pvlib_data.csv"
 COMBINED_CSV_PATH = (
-    COMBINED_DIR / "experiment_CLP_2026_combined.csv"
+    COMBINED_DIR / f"experiment_CLP_2026{SELECTED_DATASET_NAME}_combined.csv"
 )
 
 # --- Model paths ---
@@ -27,7 +32,7 @@ IRRADIANCE_MODEL_DIR = (
     MODEL_TRAINING_DIR / "irradiance_prediction" / "models"
 )
 # Models are grouped by their source dataset stem.
-DATASET_STEM = "NSRDB_CLP_2016_2020_withoutARP_combined"
+DATASET_STEM = f"NSRDB_CLP_2016_2020{SELECTED_DATASET_NAME}_combined"
 DNI_XGB_PATH = IRRADIANCE_MODEL_DIR / DATASET_STEM / "dni_xgb.json"
 DHI_XGB_PATH = IRRADIANCE_MODEL_DIR / DATASET_STEM / "dhi_xgb.json"
 RF_MODEL_PATH = IRRADIANCE_MODEL_DIR / DATASET_STEM / "random_forest_irradiance.joblib"
@@ -37,7 +42,7 @@ SAC_MODEL_DIR = MODEL_TRAINING_DIR / "models" / "sac_tracker"
 # Sin/cos azimuth-encoded SAC model (trained separately). The previous
 # linear-azimuth model (sac_solar_tracker.zip) is kept as a backup. Output
 # names follow the dataset stem used by sac_tracker/train.py.
-SAC_DATASET_STEM = "experiment_CLP_2026_withoutARP_combined"
+SAC_DATASET_STEM = f"experiment_CLP_2026{SELECTED_DATASET_NAME}_combined"
 
 
 def _sac_artifact_paths(suffix: str) -> dict[str, Path]:
@@ -87,7 +92,6 @@ XGB_FEATURE_ORDER = (
     "CLTH",
     "CLER_23",
     "CLTYPE",
-    "AOT",
 )
 
 # RF / ANN model feature order (same 12 features as XGB)
@@ -97,6 +101,8 @@ RF_ANN_FEATURE_ORDER = XGB_FEATURE_ORDER
 # This is the RAW physical input order (20 values). At inference the panel
 # azimuth is encoded as (sin, cos) before being fed to the model, so the model
 # itself consumes 21 values: 18 exogenous + sin(azimuth) + cos(azimuth) + tilt.
+# Note: AOT is included as a placeholder (NaN) since the model was trained with it,
+# but the _withoutARP dataset doesn't have AOT. The normalizer fills NaN with training median.
 SAC_OBSERVATION_ORDER = (
     "cth_km",
     "cot",
@@ -127,8 +133,8 @@ IRRADIANCE_STATE_COLUMNS = ("irradiance_dni", "irradiance_dhi")
 PAGES = {
     "dashboard": "1. Dashboard",
     "environmental_data": "2. Environmental Data",
-    "sac_optimisation": "3. Solar Panel Orientation Optimisation",
-    "irradiance_prediction": "4. Irradiance Prediction",
+    "irradiance_prediction": "3. Irradiance Prediction",
+    "sac_optimisation": "4. Solar Panel Orientation Optimisation",
     "performance_evaluation": "5. Performance Evaluation",
 }
 

@@ -111,7 +111,6 @@ def _build_xgb_feature_row(
     clth: float,
     cer_23: float,
     cltype: float,
-    aot: float,
     clearsky_dhi: float,
     clearsky_dni: float,
     clearsky_ghi: float,
@@ -135,7 +134,6 @@ def _build_xgb_feature_row(
         clth,
         cer_23,
         cltype,
-        aot,
     ]
     return pd.DataFrame(
         [values], columns=list(XGB_FEATURE_ORDER), dtype=np.float64
@@ -149,7 +147,6 @@ def predict_xgb_dni_dhi(
     clth: float,
     cer_23: float,
     cltype: float,
-    aot: float,
     clearsky_dhi: float,
     clearsky_dni: float,
     clearsky_ghi: float,
@@ -165,7 +162,6 @@ def predict_xgb_dni_dhi(
         clth,
         cer_23,
         cltype,
-        aot,
         clearsky_dhi,
         clearsky_dni,
         clearsky_ghi,
@@ -201,7 +197,6 @@ def _build_rf_ann_feature_row(
     clth: float,
     cer_23: float,
     cltype: float,
-    aot: float,
     clearsky_dhi: float,
     clearsky_dni: float,
     clearsky_ghi: float,
@@ -221,7 +216,6 @@ def _build_rf_ann_feature_row(
         clth,
         cer_23,
         cltype,
-        aot,
     ]
     return pd.DataFrame([values], columns=list(RF_ANN_FEATURE_ORDER), dtype=np.float64)
 
@@ -234,7 +228,6 @@ def predict_rf_ann_dni_dhi(
     clth: float,
     cer_23: float,
     cltype: float,
-    aot: float,
     clearsky_dhi: float,
     clearsky_dni: float,
     clearsky_ghi: float,
@@ -258,7 +251,6 @@ def predict_rf_ann_dni_dhi(
         clth,
         cer_23,
         cltype,
-        aot,
         clearsky_dhi,
         clearsky_dni,
         clearsky_ghi,
@@ -282,7 +274,6 @@ def predict_irradiance_dni_dhi(
     clth: float,
     cer_23: float,
     cltype: float,
-    aot: float,
     clearsky_dhi: float,
     clearsky_dni: float,
     clearsky_ghi: float,
@@ -292,12 +283,12 @@ def predict_irradiance_dni_dhi(
     """Predict DNI and DHI using the selected irradiance model."""
     if model_name == "xgboost":
         return predict_xgb_dni_dhi(
-            temperature, relative_humidity, clot, clth, cer_23, cltype, aot,
+            temperature, relative_humidity, clot, clth, cer_23, cltype,
             clearsky_dhi, clearsky_dni, clearsky_ghi,
             solar_zenith_angle, solar_azimuth_angle,
         )
     return predict_rf_ann_dni_dhi(
-        model_name, temperature, relative_humidity, clot, clth, cer_23, cltype, aot,
+        model_name, temperature, relative_humidity, clot, clth, cer_23, cltype,
         clearsky_dhi, clearsky_dni, clearsky_ghi,
         solar_zenith_angle, solar_azimuth_angle,
     )

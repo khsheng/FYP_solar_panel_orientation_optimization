@@ -37,22 +37,6 @@ else:
     )
 
 
-# ---------------------------------------------------------------------------
-# Hardcoded training selections (edit these values to change what is trained).
-# Paths reuse the existing project configuration; the names are for display.
-# ---------------------------------------------------------------------------
-SELECTED_DATASET_PATH: Path = settings.DEFAULT_DATA_PATH
-SELECTED_DATASET_NAME: str = "experiment_CLP_2026_withoutARP_combined.csv"
-# Output artifacts are named after the selected dataset (e.g. sac_solar_tracker_<stem>).
-SELECTED_DATASET_STEM: str = Path(SELECTED_DATASET_NAME).stem
-
-SELECTED_DNI_MODEL_PATH: Path = settings.DEFAULT_DNI_MODEL_PATH
-SELECTED_DNI_MODEL_NAME: str = "dni_xgb.json"
-
-SELECTED_DHI_MODEL_PATH: Path = settings.DEFAULT_DHI_MODEL_PATH
-SELECTED_DHI_MODEL_NAME: str = "dhi_xgb.json"
-
-
 def _load_stable_baselines() -> tuple[Any, Any]:
     try:
         from stable_baselines3 import SAC
@@ -155,7 +139,7 @@ def train_and_evaluate(
     # selected dataset so different datasets do not overwrite each other.
     model_path = (
         settings.DEFAULT_OUTPUT_DIR
-        / f"sac_solar_tracker_{SELECTED_DATASET_STEM}"
+        / f"sac_solar_tracker_{settings.SELECTED_DATASET_STEM}"
     )
     model.save(model_path)
 
@@ -168,15 +152,15 @@ def train_and_evaluate(
 
     trajectory_path = (
         settings.DEFAULT_OUTPUT_DIR
-        / f"evaluation_trajectories_{SELECTED_DATASET_STEM}.csv"
+        / f"evaluation_trajectories_{settings.SELECTED_DATASET_STEM}.csv"
     )
     metrics_path = (
         settings.DEFAULT_OUTPUT_DIR
-        / f"evaluation_metrics_{SELECTED_DATASET_STEM}.csv"
+        / f"evaluation_metrics_{settings.SELECTED_DATASET_STEM}.csv"
     )
     metadata_path = (
         settings.DEFAULT_OUTPUT_DIR
-        / f"training_metadata_{SELECTED_DATASET_STEM}.json"
+        / f"training_metadata_{settings.SELECTED_DATASET_STEM}.json"
     )
     trajectories.to_csv(trajectory_path, index=False)
     summary.to_csv(metrics_path, index=False)
@@ -234,8 +218,11 @@ def train_and_evaluate(
 
 def select_dataset() -> Path:
     """Return the hardcoded dataset path (see SELECTED_DATASET_* constants)."""
-    print(f"Dataset: {SELECTED_DATASET_NAME} ({SELECTED_DATASET_PATH})")
-    return SELECTED_DATASET_PATH
+    print(
+        "Dataset: "
+        f"{settings.SELECTED_DATASET_NAME} ({settings.SELECTED_DATASET_PATH})"
+    )
+    return settings.SELECTED_DATASET_PATH
 
 
 def select_xgb_models() -> tuple[Path, Path]:
@@ -245,12 +232,14 @@ def select_xgb_models() -> tuple[Path, Path]:
     change them.
     """
     print(
-        f"DNI model: {SELECTED_DNI_MODEL_NAME} ({SELECTED_DNI_MODEL_PATH})"
+        "DNI model: "
+        f"{settings.SELECTED_DNI_MODEL_NAME} ({settings.SELECTED_DNI_MODEL_PATH})"
     )
     print(
-        f"DHI model: {SELECTED_DHI_MODEL_NAME} ({SELECTED_DHI_MODEL_PATH})"
+        "DHI model: "
+        f"{settings.SELECTED_DHI_MODEL_NAME} ({settings.SELECTED_DHI_MODEL_PATH})"
     )
-    return SELECTED_DNI_MODEL_PATH, SELECTED_DHI_MODEL_PATH
+    return settings.SELECTED_DNI_MODEL_PATH, settings.SELECTED_DHI_MODEL_PATH
 
 
 def main() -> None:

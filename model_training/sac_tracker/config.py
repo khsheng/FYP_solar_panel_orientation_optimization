@@ -47,6 +47,22 @@ DEFAULT_DHI_MODEL_PATH = (
 )
 
 
+# ---------------------------------------------------------------------------
+# Hardcoded training selections (edit these values to change what is trained).
+# Paths reuse the existing project configuration; the names are for display.
+# ---------------------------------------------------------------------------
+SELECTED_DATASET_PATH: Path = DEFAULT_DATA_PATH
+SELECTED_DATASET_NAME: str = "experiment_CLP_2026_withoutARP_combined.csv"
+# Output artifacts are named after the selected dataset (e.g. sac_solar_tracker_<stem>).
+SELECTED_DATASET_STEM: str = Path(SELECTED_DATASET_NAME).stem
+
+SELECTED_DNI_MODEL_PATH: Path = DEFAULT_DNI_MODEL_PATH
+SELECTED_DNI_MODEL_NAME: str = "dni_xgb.json"
+
+SELECTED_DHI_MODEL_PATH: Path = DEFAULT_DHI_MODEL_PATH
+SELECTED_DHI_MODEL_NAME: str = "dhi_xgb.json"
+
+
 DEFAULT_OUTPUT_DIR = (
     Path(__file__).resolve().parents[1] / "models" / "sac_tracker"
 )
