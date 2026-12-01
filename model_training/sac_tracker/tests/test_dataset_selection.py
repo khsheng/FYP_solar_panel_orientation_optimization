@@ -26,7 +26,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 def test_discover_datasets_finds_combined_csvs():
     datasets = discover_datasets(DEFAULT_DATASET_DIR)
     names = [path.name for path in datasets]
-    assert "experiment_CLP_2026_combined.csv" in names
+    assert "orientation_optimisation_combined.csv" in names
     assert all(name.endswith(".csv") for name in names)
     # Sorted, deterministic order.
     assert names == sorted(names, key=str.lower)
@@ -37,7 +37,7 @@ def test_discover_datasets_missing_dir_returns_empty(tmp_path):
 
 
 def test_summarize_dataset_reports_imputed_optional_columns():
-    path = DEFAULT_DATASET_DIR / "experiment_CLP_2026_withoutARP_combined.csv"
+    path = DEFAULT_DATASET_DIR / "orientation_optimisation_withoutARP_combined.csv"
     if not path.is_file():
         pytest.skip(f"Dataset not available: {path.name}")
     summary = summarize_dataset(
@@ -53,7 +53,7 @@ def test_summarize_dataset_reports_imputed_optional_columns():
 
 
 def test_summarize_dataset_flags_missing_required_columns():
-    path = DEFAULT_DATASET_DIR / "NSRDB_CLP_2016_2020_combined.csv"
+    path = DEFAULT_DATASET_DIR / "irradiance_prediction_combined.csv"
     summary = summarize_dataset(path)
     # NSRDB uses "Solar Azimuth Angle" / "Solar Zenith Angle", not the aliases.
     assert "solar_azimuth" in summary["missing_required_columns"]
@@ -61,7 +61,7 @@ def test_summarize_dataset_flags_missing_required_columns():
 
 
 def test_load_tracker_data_dni_only_uses_clear_sky_dhi_fallback():
-    path = DEFAULT_DATASET_DIR / "experiment_CLP_2026_withoutARP_combined.csv"
+    path = DEFAULT_DATASET_DIR / "orientation_optimisation_withoutARP_combined.csv"
     if not path.is_file():
         pytest.skip(f"Dataset not available: {path.name}")
     data, resolved = load_tracker_data(
@@ -99,7 +99,7 @@ def test_load_tracker_data_missing_required_columns_raises(tmp_path):
 
 
 def test_load_tracker_data_missing_model_file_raises():
-    path = DEFAULT_DATASET_DIR / "experiment_CLP_2026_combined.csv"
+    path = DEFAULT_DATASET_DIR / "orientation_optimisation_combined.csv"
     with pytest.raises(FileNotFoundError):
         load_tracker_data(
             path,

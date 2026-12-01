@@ -120,14 +120,14 @@ def main() -> None:
             ("CLP_2016_2020_processed.csv", "malaysia_datetime", "CLP"),
             ("ARP_2016_2020_processed.csv", "malaysia_datetime", "ARP"),
         ),
-        output_filename="NSRDB_CLP_2016_2020_combined.csv",
+        output_filename="irradiance_prediction_combined.csv",
     )
     combine_on_datetime(
         sources=(
             ("NSRDB_processed.csv", "Datetime", "NSRDB"),
             ("CLP_2016_2020_processed.csv", "malaysia_datetime", "CLP"),
         ),
-        output_filename="NSRDB_CLP_2016_2020_withoutARP_combined.csv",
+        output_filename="irradiance_prediction_withoutARP_combined.csv",
     )
     combine_on_datetime(
         sources=(
@@ -136,7 +136,7 @@ def main() -> None:
             ("ARP_2026_processed.csv", "malaysia_datetime", "ARP"),
             ("pvlib_data.csv", "Datetime", "pvlib"),
         ),
-        output_filename="experiment_CLP_2026_combined.csv",
+        output_filename="orientation_optimisation_combined.csv",
     )
     combine_on_datetime(
         sources=(
@@ -144,7 +144,7 @@ def main() -> None:
             ("CLP_2026_processed.csv", "malaysia_datetime", "CLP"),
             ("pvlib_data.csv", "Datetime", "pvlib"),
         ),
-        output_filename="experiment_CLP_2026_withoutARP_combined.csv",
+        output_filename="orientation_optimisation_withoutARP_combined.csv",
     )
 
 

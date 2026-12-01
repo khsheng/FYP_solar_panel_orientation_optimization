@@ -13,11 +13,11 @@ OUT = Path("data_understanding/visualizations")
 OUT.mkdir(parents=True, exist_ok=True)
 
 FILES = {
-    "experiment_CLP_2026_withoutARP": Path(
-        r"C:\FYP\coding\dataset\processed\combined\experiment_CLP_2026_withoutARP_combined.csv"
+    "orientation_optimisation_withoutARP": Path(
+        r"C:\FYP\coding\dataset\processed\combined\orientation_optimisation_withoutARP_combined.csv"
     ),
-    "NSRDB_CLP_2016_2020_withoutARP": Path(
-        r"C:\FYP\coding\dataset\processed\combined\NSRDB_CLP_2016_2020_withoutARP_combined.csv"
+    "irradiance_prediction_withoutARP": Path(
+        r"C:\FYP\coding\dataset\processed\combined\irradiance_prediction_withoutARP_combined.csv"
     ),
 }
 

@@ -23,7 +23,7 @@ PROCESSED_DIR = DATASET_DIR / "processed"
 COMBINED_DIR = PROCESSED_DIR / "combined"
 PVLIB_DATA_PATH = PROCESSED_DIR / "pvlib_data.csv"
 COMBINED_CSV_PATH = (
-    COMBINED_DIR / f"experiment_CLP_2026{SELECTED_DATASET_NAME}_combined.csv"
+    COMBINED_DIR / f"orientation_optimisation{SELECTED_DATASET_NAME}_combined.csv"
 )
 
 # --- Model paths ---
@@ -32,7 +32,7 @@ IRRADIANCE_MODEL_DIR = (
     MODEL_TRAINING_DIR / "irradiance_prediction" / "models"
 )
 # Models are grouped by their source dataset stem.
-DATASET_STEM = f"NSRDB_CLP_2016_2020{SELECTED_DATASET_NAME}_combined"
+DATASET_STEM = f"irradiance_prediction{SELECTED_DATASET_NAME}_combined"
 DNI_XGB_PATH = IRRADIANCE_MODEL_DIR / DATASET_STEM / "dni_xgb.json"
 DHI_XGB_PATH = IRRADIANCE_MODEL_DIR / DATASET_STEM / "dhi_xgb.json"
 RF_MODEL_PATH = IRRADIANCE_MODEL_DIR / DATASET_STEM / "random_forest_irradiance.joblib"
@@ -42,7 +42,7 @@ SAC_MODEL_DIR = MODEL_TRAINING_DIR / "models" / "sac_tracker"
 # Sin/cos azimuth-encoded SAC model (trained separately). The previous
 # linear-azimuth model (sac_solar_tracker.zip) is kept as a backup. Output
 # names follow the dataset stem used by sac_tracker/train.py.
-SAC_DATASET_STEM = f"experiment_CLP_2026{SELECTED_DATASET_NAME}_combined"
+SAC_DATASET_STEM = f"orientation_optimisation{SELECTED_DATASET_NAME}_combined"
 
 
 def _sac_artifact_paths(suffix: str) -> dict[str, Path]:

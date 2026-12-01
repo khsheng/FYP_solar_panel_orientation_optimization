@@ -18,7 +18,7 @@ DEFAULT_DATA_PATH = (
     / "dataset"
     / "processed"
     / "combined"
-    / "experiment_CLP_2026_combined.csv"
+    / "orientation_optimisation_combined.csv"
 )
 
 # Directory searched for selectable SAC datasets (kept alongside the default).
@@ -31,7 +31,7 @@ if is_withoutARP:
 
 
 # XGBoost irradiance models live under models/<source dataset stem>/.
-DEFAULT_XGB_DATASET_STEM = f"NSRDB_CLP_2016_2020{SELECTED_DATASET_NAME}_combined"
+DEFAULT_XGB_DATASET_STEM = f"irradiance_prediction{SELECTED_DATASET_NAME}_combined"
 DEFAULT_DNI_MODEL_PATH = (
     PROJECT_ROOT
     / "model_training"
@@ -57,7 +57,7 @@ DEFAULT_DHI_MODEL_PATH = (
 # Paths reuse the existing project configuration; the names are for display.
 # ---------------------------------------------------------------------------
 SELECTED_DATASET_PATH: Path = DEFAULT_DATA_PATH
-SELECTED_DATASET_NAME: str = f"experiment_CLP_2026{SELECTED_DATASET_NAME}_combined.csv"
+SELECTED_DATASET_NAME: str = f"orientation_optimisation{SELECTED_DATASET_NAME}_combined.csv"
 # Output artifacts are named after the selected dataset (e.g. sac_solar_tracker_<stem>).
 SELECTED_DATASET_STEM: str = Path(SELECTED_DATASET_NAME).stem
 
@@ -75,7 +75,7 @@ DEFAULT_OUTPUT_DIR = (
 DEFAULT_START_TIME = time(10, 0)
 DEFAULT_END_TIME = time(16, 0)
 DEFAULT_TEST_FRACTION = 0.2
-DEFAULT_TIMESTEPS = 100_000
+DEFAULT_TIMESTEPS = 10_000
 DEFAULT_LEARNING_RATE = 3e-4
 DEFAULT_BUFFER_SIZE = 10_000
 DEFAULT_LEARNING_STARTS = 1_000

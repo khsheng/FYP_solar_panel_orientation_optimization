@@ -1,7 +1,7 @@
 {
-  "data_path": "C:\\FYP\\coding\\dataset\\processed\\combined\\experiment_CLP_2026_combined.csv",
-  "dni_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\NSRDB_CLP_2016_2020_withoutARP_combined\\dni_xgb.json",
-  "dhi_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\NSRDB_CLP_2016_2020_withoutARP_combined\\dhi_xgb.json",
+  "data_path": "C:\\FYP\\coding\\dataset\\processed\\combined\\orientation_optimisation_withoutARP_combined.csv",
+  "dni_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\irradiance_prediction_withoutARP_combined\\dni_xgb.json",
+  "dhi_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\irradiance_prediction_withoutARP_combined\\dhi_xgb.json",
   "irradiance_source": "xgboost_prediction",
   "state_columns": [
     "cth_km",
@@ -52,8 +52,8 @@
     "ldr_west": "ldr4",
     "solar_azimuth": "Az sun",
     "solar_altitude": "Alt sun",
-    "dni_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\NSRDB_CLP_2016_2020_withoutARP_combined\\dni_xgb.json",
-    "dhi_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\NSRDB_CLP_2016_2020_withoutARP_combined\\dhi_xgb.json",
+    "dni_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\irradiance_prediction_withoutARP_combined\\dni_xgb.json",
+    "dhi_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\irradiance_prediction_withoutARP_combined\\dhi_xgb.json",
     "reward_dni": "XGBoost (dni_xgb.json)",
     "reward_dhi": "XGBoost (dhi_xgb.json)",
     "xgboost_feature_sources": "{\"dhi\": \"{\\\"CLER_23\\\": \\\"CLER_23\\\", \\\"CLOT\\\": \\\"CLOT\\\", \\\"CLTH\\\": \\\"CLTH\\\", \\\"CLTYPE\\\": \\\"CLTYPE\\\", \\\"Clearsky DHI\\\": \\\"DHI clear\\\", \\\"Clearsky DNI\\\": \\\"DNI clear\\\", \\\"Clearsky GHI\\\": \\\"GHI clear\\\", \\\"Relative Humidity\\\": \\\"hum\\\", \\\"Solar Azimuth Angle\\\": \\\"Az sun\\\", \\\"Solar Zenith Angle\\\": \\\"90 - Alt sun\\\", \\\"Temperature\\\": \\\"temp\\\"}\", \"dni\": \"{\\\"CLER_23\\\": \\\"CLER_23\\\", \\\"CLOT\\\": \\\"CLOT\\\", \\\"CLTH\\\": \\\"CLTH\\\", \\\"CLTYPE\\\": \\\"CLTYPE\\\", \\\"Clearsky DHI\\\": \\\"DHI clear\\\", \\\"Clearsky DNI\\\": \\\"DNI clear\\\", \\\"Clearsky GHI\\\": \\\"GHI clear\\\", \\\"Relative Humidity\\\": \\\"hum\\\", \\\"Solar Azimuth Angle\\\": \\\"Az sun\\\", \\\"Solar Zenith Angle\\\": \\\"90 - Alt sun\\\", \\\"Temperature\\\": \\\"temp\\\"}\"}",

@@ -29,7 +29,7 @@ from config import DATASET_DIR, IRRADIANCE_MODEL_DIR
 # predict.SELECTED_DATASET_STEM). One shared dataset keeps the comparison
 # fair: identical inputs, identical chronological test split, identical
 # targets (DNI and DHI, evaluated separately).
-IRRADIANCE_DATASET_STEM = "NSRDB_CLP_2016_2020_withoutARP_combined"
+IRRADIANCE_DATASET_STEM = "irradiance_prediction_withoutARP_combined"
 IRRADIANCE_DATASET_PATH = (
     DATASET_DIR / "processed" / "combined" / f"{IRRADIANCE_DATASET_STEM}.csv"
 )

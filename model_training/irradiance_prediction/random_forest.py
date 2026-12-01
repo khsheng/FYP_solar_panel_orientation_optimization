@@ -17,9 +17,9 @@ SELECTED_DATASET_PATH: Path = (
     / "dataset"
     / "processed"
     / "combined"
-    / "NSRDB_CLP_2016_2020_withoutARP_combined.csv"
+    / "irradiance_prediction_withoutARP_combined.csv"
 )
-SELECTED_DATASET_NAME: str = "NSRDB_CLP_2016_2020_withoutARP_combined.csv"
+SELECTED_DATASET_NAME: str = "irradiance_prediction_withoutARP_combined.csv"
 SELECTED_DATASET_STEM: str = Path(SELECTED_DATASET_NAME).stem
 DATA_PATH = SELECTED_DATASET_PATH
 # Outputs are grouped by source dataset: models/<dataset stem>/<model files>.

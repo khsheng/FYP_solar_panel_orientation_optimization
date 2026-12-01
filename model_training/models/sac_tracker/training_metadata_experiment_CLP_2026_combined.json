@@ -1,7 +1,7 @@
 {
-  "data_path": "C:\\FYP\\coding\\dataset\\processed\\combined\\experiment_CLP_2026_combined.csv",
-  "dni_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\NSRDB_CLP_2016_2020_combined\\dni_xgb.json",
-  "dhi_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\NSRDB_CLP_2016_2020_combined\\dhi_xgb.json",
+  "data_path": "C:\\FYP\\coding\\dataset\\processed\\combined\\orientation_optimisation_combined.csv",
+  "dni_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\irradiance_prediction_combined\\dni_xgb.json",
+  "dhi_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\irradiance_prediction_combined\\dhi_xgb.json",
   "irradiance_source": "xgboost_prediction",
   "state_columns": [
     "cth_km",
@@ -52,8 +52,8 @@
     "ldr_west": "ldr4",
     "solar_azimuth": "Az sun",
     "solar_altitude": "Alt sun",
-    "dni_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\NSRDB_CLP_2016_2020_combined\\dni_xgb.json",
-    "dhi_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\NSRDB_CLP_2016_2020_combined\\dhi_xgb.json",
+    "dni_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\irradiance_prediction_combined\\dni_xgb.json",
+    "dhi_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\irradiance_prediction_combined\\dhi_xgb.json",
     "reward_dni": "XGBoost (dni_xgb.json)",
     "reward_dhi": "XGBoost (dhi_xgb.json)",
     "xgboost_feature_sources": "{\"dhi\": \"{\\\"AOT\\\": \\\"AOT\\\", \\\"CLER_23\\\": \\\"CLER_23\\\", \\\"CLOT\\\": \\\"CLOT\\\", \\\"CLTH\\\": \\\"CLTH\\\", \\\"CLTYPE\\\": \\\"CLTYPE\\\", \\\"Clearsky DHI\\\": \\\"DHI clear\\\", \\\"Clearsky DNI\\\": \\\"DNI clear\\\", \\\"Clearsky GHI\\\": \\\"GHI clear\\\", \\\"Relative Humidity\\\": \\\"hum\\\", \\\"Solar Azimuth Angle\\\": \\\"Az sun\\\", \\\"Solar Zenith Angle\\\": \\\"90 - Alt sun\\\", \\\"Temperature\\\": \\\"temp\\\"}\", \"dni\": \"{\\\"AOT\\\": \\\"AOT\\\", \\\"CLER_23\\\": \\\"CLER_23\\\", \\\"CLOT\\\": \\\"CLOT\\\", \\\"CLTH\\\": \\\"CLTH\\\", \\\"CLTYPE\\\": \\\"CLTYPE\\\", \\\"Clearsky DHI\\\": \\\"DHI clear\\\", \\\"Clearsky DNI\\\": \\\"DNI clear\\\", \\\"Clearsky GHI\\\": \\\"GHI clear\\\", \\\"Relative Humidity\\\": \\\"hum\\\", \\\"Solar Azimuth Angle\\\": \\\"Az sun\\\", \\\"Solar Zenith Angle\\\": \\\"90 - Alt sun\\\", \\\"Temperature\\\": \\\"temp\\\"}\"}",
@@ -96,9 +96,9 @@
       2207.9,
       2253.9,
       298.94639994146513,
-      29.6342468609202,
-      299.9676818847656,
-      228.12588500976562
+      60.3657531390798,
+      317.07403564453125,
+      294.48944091796875
     ],
     "means": [
       7.325527908259315,
@@ -116,9 +116,9 @@
       1864.265184669997,
       1833.3541874819268,
       179.91875087390406,
-      31.01370445297273,
-      314.9482022512112,
-      223.95900641965724
+      58.986295547027275,
+      334.7574362359419,
+      287.55064805568384
     ],
     "standard_deviations": [
       3.869435832360313,
@@ -137,8 +137,8 @@
       1177.154711601643,
       141.64847871911803,
       8.526257440690744,
-      177.1791892686158,
-      44.11890090989732
+      182.9789237202563,
+      72.32545322252619
     ]
   },
   "state_missing_fractions": {
