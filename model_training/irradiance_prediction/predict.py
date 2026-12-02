@@ -6,31 +6,16 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Mapping
 
+import joblib
 import numpy as np
 import pandas as pd
 import xgboost as xgb
 
 
-MODEL_FEATURES: tuple[str, ...] = (
-    "Temperature",
-    "Clearsky DHI",
-    "Clearsky DNI",
-    "Clearsky GHI",
-    "Relative Humidity",
-    "Solar Zenith Angle",
-    "Solar Azimuth Angle",
-    "CLOT",
-    "CLTH",
-    "CLER_23",
-    "CLTYPE",
-    "AOT",
-)
-
 # XGBoost models are grouped by their source dataset stem.
 SELECTED_DATASET_NAME: str = "irradiance_prediction_withoutARP_combined.csv"
 SELECTED_DATASET_STEM: str = Path(SELECTED_DATASET_NAME).stem
 MODEL_DIR = Path(__file__).resolve().parent / "models" / SELECTED_DATASET_STEM
-OPTIONAL_MODEL_FEATURES = frozenset(("CLTYPE", "AOT"))
 
 
 @lru_cache(maxsize=1)
@@ -41,13 +26,21 @@ def _load_models() -> tuple[xgb.Booster, xgb.Booster]:
     dhi_model = xgb.Booster()
     dhi_model.load_model(MODEL_DIR / "dhi_xgb.json")
 
-    expected_features = list(MODEL_FEATURES)
-    if dni_model.feature_names != expected_features:
-        raise ValueError("DNI model feature names/order do not match inference inputs")
-    if dhi_model.feature_names != expected_features:
-        raise ValueError("DHI model feature names/order do not match inference inputs")
-
     return dni_model, dhi_model
+
+
+@lru_cache(maxsize=1)
+def _load_preprocessors() -> tuple[dict, dict]:
+    """Load the fitted preprocessors saved alongside each XGBoost model."""
+    dni_path = MODEL_DIR / "dni_preprocessor.joblib"
+    dhi_path = MODEL_DIR / "dhi_preprocessor.joblib"
+    if not dni_path.is_file():
+        raise FileNotFoundError(f"Preprocessor not found: {dni_path}")
+    if not dhi_path.is_file():
+        raise FileNotFoundError(f"Preprocessor not found: {dhi_path}")
+    dni_payload = joblib.load(str(dni_path))
+    dhi_payload = joblib.load(str(dhi_path))
+    return dni_payload, dhi_payload
 
 
 def _numeric_input(
@@ -81,10 +74,12 @@ def _numeric_input(
     return value
 
 
-def _feature_row(environment: Mapping[str, object]) -> pd.DataFrame:
+def _feature_row(
+    environment: Mapping[str, object], feature_columns: list[str]
+) -> pd.DataFrame:
     """Map dataset columns to the exact ordered model feature schema."""
     altitude = _numeric_input(environment, "Alt sun")
-
+    zenith = 90.0 - altitude
     azimuth = _numeric_input(environment, "Az sun")
     if not 0.0 <= azimuth <= 360.0:
         raise ValueError("Solar azimuth must be in [0, 360]")
@@ -95,7 +90,7 @@ def _feature_row(environment: Mapping[str, object]) -> pd.DataFrame:
         "Clearsky DNI": "DNI clear",
         "Clearsky GHI": "GHI clear",
         "Relative Humidity": "hum",
-        "Solar Altitude Angle": None,
+        "Solar Zenith Angle": None,
         "Solar Azimuth Angle": None,
         "CLOT": "CLOT",
         "CLTH": "CLTH",
@@ -105,22 +100,22 @@ def _feature_row(environment: Mapping[str, object]) -> pd.DataFrame:
     }
 
     values = {}
-    for feature in MODEL_FEATURES:
+    for feature in feature_columns:
         source = source_columns[feature]
-        if feature == "Solar Altitude Angle":
-            values[feature] = altitude
+        if feature == "Solar Zenith Angle":
+            values[feature] = zenith
         elif feature == "Solar Azimuth Angle":
             values[feature] = azimuth
         else:
             values[feature] = _numeric_input(
                 environment,
                 source,
-                optional=feature in OPTIONAL_MODEL_FEATURES,
+                optional=feature == "AOT",
             )
 
     return pd.DataFrame(
-        [[values[feature] for feature in MODEL_FEATURES]],
-        columns=list(MODEL_FEATURES),
+        [[values[feature] for feature in feature_columns]],
+        columns=feature_columns,
         dtype=np.float64,
     )
 
@@ -141,14 +136,29 @@ def predict_dni_dhi(
 ) -> tuple[float, float]:
     """Predict current DNI and DHI in W/m² from environmental measurements.
 
-    Input values remain in their original units and are not scaled or
-    imputed. Missing CLTYPE/AOT values are passed as NaN, matching the
-    missing-value behavior present in the model training data.
+    Features are imputed and standardized using the same preprocessing
+    pipeline fit during training (SimpleImputer + StandardScaler), then
+    passed to the XGBoost boosters.
     """
-    features = _feature_row(environment)
-    matrix = xgb.DMatrix(features, feature_names=list(MODEL_FEATURES))
+    dni_payload, dhi_payload = _load_preprocessors()
     dni_model, dhi_model = _load_models()
 
-    dni = _validate_prediction("DNI", dni_model.predict(matrix))
-    dhi = _validate_prediction("DHI", dhi_model.predict(matrix))
+    dni_feature_columns = dni_payload["feature_columns"]
+    dhi_feature_columns = dhi_payload["feature_columns"]
+
+    dni_features = _feature_row(environment, dni_feature_columns)
+    dhi_features = _feature_row(environment, dhi_feature_columns)
+
+    dni_preprocessed = dni_payload["preprocessor"].transform(dni_features)
+    dhi_preprocessed = dhi_payload["preprocessor"].transform(dhi_features)
+
+    dni_matrix = xgb.DMatrix(
+        dni_preprocessed, feature_names=dni_feature_columns
+    )
+    dhi_matrix = xgb.DMatrix(
+        dhi_preprocessed, feature_names=dhi_feature_columns
+    )
+
+    dni = _validate_prediction("DNI", dni_model.predict(dni_matrix))
+    dhi = _validate_prediction("DHI", dhi_model.predict(dhi_matrix))
     return dni, dhi

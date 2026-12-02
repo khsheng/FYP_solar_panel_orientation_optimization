@@ -24,7 +24,7 @@ DEFAULT_DATA_PATH = (
 # Directory searched for selectable SAC datasets (kept alongside the default).
 DEFAULT_DATASET_DIR = DEFAULT_DATA_PATH.parent
 
-is_withoutARP = False
+is_withoutARP = True
 SELECTED_DATASET_NAME: str = ""
 if is_withoutARP:
     SELECTED_DATASET_NAME: str = "_withoutARP"

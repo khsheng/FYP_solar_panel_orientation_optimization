@@ -2,9 +2,13 @@
 
 from pathlib import Path
 
+import joblib
 import numpy as np
 import pandas as pd
 import xgboost as xgb
+from sklearn.impute import SimpleImputer
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -14,9 +18,9 @@ SELECTED_DATASET_PATH: Path = (
     / "dataset"
     / "processed"
     / "combined"
-    / "irradiance_prediction_withoutARP_combined.csv"
+    / "irradiance_prediction_combined.csv"
 )
-SELECTED_DATASET_NAME: str = "irradiance_prediction_withoutARP_combined.csv"
+SELECTED_DATASET_NAME: str = "irradiance_prediction_combined.csv"
 SELECTED_DATASET_STEM: str = Path(SELECTED_DATASET_NAME).stem
 DATA_PATH = SELECTED_DATASET_PATH
 # Outputs are grouped by source dataset: models/<dataset stem>/<model files>.
@@ -115,6 +119,14 @@ def train_models() -> None:
     print(f"Features ({len(features.columns)}): {', '.join(features.columns)}")
     print(f"Test period: {timestamps.iloc[split_index]} to {timestamps.iloc[-1]}")
 
+    # Preprocessing pipeline: impute missing values then standardize features.
+    # Mirrors ANN/Random Forest preprocessing for consistency across models.
+    preprocessor = make_pipeline(
+        SimpleImputer(strategy="most_frequent"),
+        StandardScaler(),
+    )
+    preprocessor.fit(train_features)
+
     parameters = {
         "objective": "reg:squarederror",
         "eval_metric": "rmse",
@@ -127,13 +139,16 @@ def train_models() -> None:
     }
 
     for target in TARGET_COLUMNS:
+        train_preprocessed = preprocessor.transform(train_features)
+        test_preprocessed = preprocessor.transform(test_features)
+
         train_matrix = xgb.DMatrix(
-            train_features,
+            train_preprocessed,
             label=labels[target].iloc[:split_index],
             feature_names=features.columns.tolist(),
         )
         test_matrix = xgb.DMatrix(
-            test_features,
+            test_preprocessed,
             label=labels[target].iloc[split_index:],
             feature_names=features.columns.tolist(),
         )
@@ -149,9 +164,19 @@ def train_models() -> None:
 
         model_path = MODEL_DIR / f"{target.lower()}_xgb.json"
         model.save_model(model_path)
+
+        preprocessor_path = MODEL_DIR / f"{target.lower()}_preprocessor.joblib"
+        joblib.dump(
+            {
+                "preprocessor": preprocessor,
+                "feature_columns": features.columns.tolist(),
+            },
+            preprocessor_path,
+        )
+
         print(
             f"{target}: MAE={mae:.3f}, RMSE={rmse:.3f}, "
-            f"R2={r_squared:.3f}; saved {model_path}"
+            f"R2={r_squared:.3f}; saved {model_path} and {preprocessor_path}"
         )
 
 

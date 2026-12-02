@@ -104,6 +104,20 @@ def load_xgb_models() -> Tuple[xgb.Booster, xgb.Booster]:
     return dni_model, dhi_model
 
 
+@lru_cache(maxsize=1)
+def load_xgb_preprocessors() -> Tuple[dict, dict]:
+    """Load the fitted XGBoost preprocessors saved alongside each model."""
+    dni_path = DNI_XGB_PATH.parent / "dni_preprocessor.joblib"
+    dhi_path = DHI_XGB_PATH.parent / "dhi_preprocessor.joblib"
+    if not dni_path.is_file():
+        raise FileNotFoundError(f"XGBoost preprocessor not found: {dni_path}")
+    if not dhi_path.is_file():
+        raise FileNotFoundError(f"XGBoost preprocessor not found: {dhi_path}")
+    dni_payload = joblib.load(str(dni_path))
+    dhi_payload = joblib.load(str(dhi_path))
+    return dni_payload, dhi_payload
+
+
 def _build_xgb_feature_row(
     temperature: float,
     relative_humidity: float,
@@ -116,7 +130,8 @@ def _build_xgb_feature_row(
     clearsky_ghi: float,
     solar_zenith_angle: float,
     solar_azimuth_angle: float,
-    aot: float,
+    feature_columns: list[str],
+    aot: float | None = None,
 ) -> pd.DataFrame:
     """Build a single-row DataFrame in the exact XGB MODEL_FEATURES order.
 
@@ -136,10 +151,10 @@ def _build_xgb_feature_row(
         cer_23,
         cltype,
     ]
-    if "AOT" in XGB_FEATURE_ORDER:
-        values.append(aot)
+    if "AOT" in feature_columns:
+        values.append(aot if aot is not None else float("nan"))
     return pd.DataFrame(
-        [values], columns=list(XGB_FEATURE_ORDER), dtype=np.float64
+        [values], columns=feature_columns, dtype=np.float64
     )
 
 
@@ -157,9 +172,19 @@ def predict_xgb_dni_dhi(
     solar_azimuth_angle: float,
     aot: float = float("nan"),
 ) -> Tuple[float, float]:
-    """Predict DNI and DHI with the XGBoost models."""
+    """Predict DNI and DHI with the XGBoost models.
+
+    Features are imputed and standardized using the same preprocessing
+    pipeline fit during training (SimpleImputer + StandardScaler) before
+    being passed to the XGBoost boosters.
+    """
+    dni_payload, dhi_payload = load_xgb_preprocessors()
     dni_model, dhi_model = load_xgb_models()
-    features = _build_xgb_feature_row(
+
+    dni_feature_columns = dni_payload["feature_columns"]
+    dhi_feature_columns = dhi_payload["feature_columns"]
+
+    dni_features = _build_xgb_feature_row(
         temperature,
         relative_humidity,
         clot,
@@ -171,11 +196,36 @@ def predict_xgb_dni_dhi(
         clearsky_ghi,
         solar_zenith_angle,
         solar_azimuth_angle,
+        dni_feature_columns,
         aot,
     )
-    matrix = xgb.DMatrix(features, feature_names=list(XGB_FEATURE_ORDER))
-    dni = float(dni_model.predict(matrix)[0])
-    dhi = float(dhi_model.predict(matrix)[0])
+    dhi_features = _build_xgb_feature_row(
+        temperature,
+        relative_humidity,
+        clot,
+        clth,
+        cer_23,
+        cltype,
+        clearsky_dhi,
+        clearsky_dni,
+        clearsky_ghi,
+        solar_zenith_angle,
+        solar_azimuth_angle,
+        dhi_feature_columns,
+        aot,
+    )
+
+    dni_preprocessed = dni_payload["preprocessor"].transform(dni_features)
+    dhi_preprocessed = dhi_payload["preprocessor"].transform(dhi_features)
+
+    dni_matrix = xgb.DMatrix(
+        dni_preprocessed, feature_names=dni_feature_columns
+    )
+    dhi_matrix = xgb.DMatrix(
+        dhi_preprocessed, feature_names=dhi_feature_columns
+    )
+    dni = float(dni_model.predict(dni_matrix)[0])
+    dhi = float(dhi_model.predict(dhi_matrix)[0])
     return max(dni, 0.0), max(dhi, 0.0)
 
 
