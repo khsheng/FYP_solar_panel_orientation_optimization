@@ -130,17 +130,45 @@ def _load_xgb_models() -> dict[str, xgb.Booster]:
     return models
 
 
+@lru_cache(maxsize=1)
+def _load_xgb_preprocessors() -> dict[str, dict[str, Any]]:
+    """Load the fitted DNI and DHI preprocessors saved with the boosters."""
+    model_dir = IRRADIANCE_MODEL_DIR / IRRADIANCE_DATASET_STEM
+    preprocessors: dict[str, dict[str, Any]] = {}
+    for target in TARGETS:
+        path = model_dir / f"{target.lower()}_preprocessor.joblib"
+        if not path.is_file():
+            raise FileNotFoundError(f"XGBoost preprocessor not found: {path}")
+        preprocessors[target] = joblib.load(path)
+    return preprocessors
+
+
 def _evaluate_xgboost(
     test_features: pd.DataFrame, test_labels: dict[str, np.ndarray]
 ) -> dict[str, dict[str, float] | None]:
     """Evaluate the XGBoost DNI/DHI boosters on the test split."""
     models = _load_xgb_models()
+    preprocessors = _load_xgb_preprocessors()
     results: dict[str, dict[str, float] | None] = {}
     for target in TARGETS:
         booster = models[target]
-        feature_names = list(booster.feature_names)
-        features = test_features[feature_names]
-        matrix = xgb.DMatrix(features, feature_names=feature_names)
+        payload = preprocessors[target]
+        feature_names = list(payload["feature_columns"])
+        if booster.feature_names != feature_names:
+            raise ValueError(
+                f"{target} XGBoost feature order does not match its preprocessor."
+            )
+        missing_features = set(feature_names) - set(test_features.columns)
+        if missing_features:
+            raise ValueError(
+                f"Evaluation data is missing {target} XGBoost features: "
+                f"{sorted(missing_features)}"
+            )
+        raw_features = test_features[feature_names]
+        transformed_features = payload["preprocessor"].transform(raw_features)
+        matrix = xgb.DMatrix(
+            transformed_features, feature_names=feature_names
+        )
         predictions = np.asarray(booster.predict(matrix), dtype=np.float64)
         results[target] = regression_metrics(test_labels[target], predictions)
     return results

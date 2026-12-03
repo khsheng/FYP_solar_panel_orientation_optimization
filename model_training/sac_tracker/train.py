@@ -49,6 +49,22 @@ def _load_stable_baselines() -> tuple[Any, Any]:
     return SAC, check_env
 
 
+def _load_tuned_params() -> dict[str, Any] | None:
+    """Return tuned hyperparameters from ``sac_best_params.json`` if present."""
+    best_params_path = (
+        settings.DEFAULT_TUNING_OUTPUT_DIR
+        / settings.DEFAULT_TUNING_BEST_PARAMS_NAME
+    )
+    if not best_params_path.is_file():
+        return None
+    try:
+        payload = json.loads(best_params_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, OSError):
+        return None
+    params = payload.get("best_params") or {}
+    return params or None
+
+
 def train_and_evaluate(
     data_path: Path,
     dni_model_path: Path | None,
@@ -85,22 +101,40 @@ def train_and_evaluate(
 
     SAC, check_env = _load_stable_baselines()
     check_env(train_environment, warn=True)
+
+    # Tuned hyperparameters (from tune.py) override the DEFAULT_* constants when
+    # available; otherwise the defaults below are used.
+    tuned = _load_tuned_params() or {}
+    learning_rate = float(tuned.get("learning_rate", settings.DEFAULT_LEARNING_RATE))
+    buffer_size = int(tuned.get("buffer_size", settings.DEFAULT_BUFFER_SIZE))
+    learning_starts = int(
+        tuned.get("learning_starts", settings.DEFAULT_LEARNING_STARTS)
+    )
+    batch_size = int(tuned.get("batch_size", settings.DEFAULT_BATCH_SIZE))
+    tau = float(tuned.get("tau", settings.DEFAULT_TAU))
+    gamma = float(tuned.get("gamma", settings.DEFAULT_GAMMA))
+    train_freq = int(tuned.get("train_freq", 1))
+    gradient_steps = int(tuned.get("gradient_steps", 1))
+    net_arch = list(tuned.get("net_arch", [256, 256]))
+    if tuned:
+        print(f"Loaded tuned hyperparameters from {settings.DEFAULT_TUNING_BEST_PARAMS_NAME}")
+
     model = SAC(
         "MlpPolicy",
         train_environment,
-        learning_rate=settings.DEFAULT_LEARNING_RATE,
-        buffer_size=settings.DEFAULT_BUFFER_SIZE,
+        learning_rate=learning_rate,
+        buffer_size=buffer_size,
         learning_starts=min(
-            settings.DEFAULT_LEARNING_STARTS,
+            learning_starts,
             max(settings.DEFAULT_TIMESTEPS - 1, 0),
         ),
-        batch_size=settings.DEFAULT_BATCH_SIZE,
-        tau=settings.DEFAULT_TAU,
-        gamma=settings.DEFAULT_GAMMA,
-        train_freq=(1, "step"),
-        gradient_steps=1,
+        batch_size=batch_size,
+        tau=tau,
+        gamma=gamma,
+        train_freq=(train_freq, "step"),
+        gradient_steps=gradient_steps,
         ent_coef="auto",
-        policy_kwargs={"net_arch": [256, 256]},
+        policy_kwargs={"net_arch": net_arch},
         seed=settings.DEFAULT_SEED,
         device=settings.DEFAULT_DEVICE,
         verbose=1,
@@ -195,13 +229,17 @@ def train_and_evaluate(
         "test_end": test_data["timestamp"].iloc[-1].isoformat(),
         "sac_hyperparameters": {
             "timesteps": settings.DEFAULT_TIMESTEPS,
-            "learning_rate": settings.DEFAULT_LEARNING_RATE,
-            "buffer_size": settings.DEFAULT_BUFFER_SIZE,
-            "learning_starts": settings.DEFAULT_LEARNING_STARTS,
-            "batch_size": settings.DEFAULT_BATCH_SIZE,
-            "tau": settings.DEFAULT_TAU,
-            "gamma": settings.DEFAULT_GAMMA,
+            "learning_rate": learning_rate,
+            "buffer_size": buffer_size,
+            "learning_starts": learning_starts,
+            "batch_size": batch_size,
+            "tau": tau,
+            "gamma": gamma,
+            "train_freq": train_freq,
+            "gradient_steps": gradient_steps,
+            "net_arch": net_arch,
             "seed": settings.DEFAULT_SEED,
+            "tuned": bool(tuned),
         },
     }
     metadata_path.write_text(

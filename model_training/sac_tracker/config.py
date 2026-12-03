@@ -12,22 +12,22 @@ import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
+is_withoutARP = True
+SELECTED_DATASET_NAME: str = ""
+if is_withoutARP:
+    SELECTED_DATASET_NAME: str = "_withoutARP"
 
 DEFAULT_DATA_PATH = (
     PROJECT_ROOT
     / "dataset"
     / "processed"
     / "combined"
-    / "orientation_optimisation_combined.csv"
+    / f"orientation_optimisation{SELECTED_DATASET_NAME}_combined.csv"
 )
 
 # Directory searched for selectable SAC datasets (kept alongside the default).
 DEFAULT_DATASET_DIR = DEFAULT_DATA_PATH.parent
 
-is_withoutARP = True
-SELECTED_DATASET_NAME: str = ""
-if is_withoutARP:
-    SELECTED_DATASET_NAME: str = "_withoutARP"
 
 
 # XGBoost irradiance models live under models/<source dataset stem>/.
@@ -73,7 +73,7 @@ DEFAULT_OUTPUT_DIR = (
 )
 
 DEFAULT_START_TIME = time(10, 0)
-DEFAULT_END_TIME = time(16, 0)
+DEFAULT_END_TIME = time(17, 0)
 DEFAULT_TEST_FRACTION = 0.2
 DEFAULT_TIMESTEPS = 100_000
 DEFAULT_LEARNING_RATE = 3e-4
@@ -106,6 +106,50 @@ DEFAULT_GAMMA_PDC = -0.0045
 DEFAULT_REFERENCE_TEMPERATURE_C = 25.0
 DEFAULT_NOCT_C = 45.0
 DEFAULT_ROSS_IRRADIANCE_REFERENCE_W_M2 = 800.0
+
+
+# ---------------------------------------------------------------------------
+# Hyperparameter fine-tuning (Optuna, with a dependency-free random fallback).
+# The search space is defined here so both the tuner and the trainer read the
+# same source of truth. ``DEFAULT_TUNING_*`` control the tuning run itself;
+# ``SAC_SEARCH_SPACE`` describes each tunable SAC hyperparameter's range.
+# ---------------------------------------------------------------------------
+DEFAULT_TUNING_TRIALS = 20
+DEFAULT_TUNING_TOTAL_TIMESTEPS = 20_000
+DEFAULT_TUNING_EVAL_FRACTION = 0.2
+DEFAULT_TUNING_SEED = 42
+DEFAULT_TUNING_DEVICE = "auto"
+DEFAULT_TUNING_PROGRESS_BAR = False
+DEFAULT_TUNING_NAME = "sac_tracker_tuning"
+# Tuned hyperparameters are written here and picked up by train.py.
+DEFAULT_TUNING_OUTPUT_DIR = (
+    Path(__file__).resolve().parents[1] / "models" / "sac_tracker"
+)
+DEFAULT_TUNING_BEST_PARAMS_NAME = "sac_best_params.json"
+
+
+# Each entry: name -> (low, high, scale) where scale is "log" or "linear".
+# ``learning_rate`` and ``batch_size`` are sampled log-uniformly; the rest are
+# sampled uniformly. ``net_arch`` is handled separately (categorical).
+SAC_SEARCH_SPACE: dict[str, tuple[float, float, str]] = {
+    "learning_rate": (1e-5, 1e-2, "log"),
+    "gamma": (0.9, 0.9999, "linear"),
+    "tau": (1e-4, 5e-2, "log"),
+    "batch_size": (64, 512, "log"),
+    "buffer_size": (5_000, 50_000, "log"),
+    "learning_starts": (500, 5_000, "linear"),
+    "train_freq": (1, 4, "linear"),
+    "gradient_steps": (1, 4, "linear"),
+}
+
+# Candidate hidden-layer sizes for the MLP policy (sampled as a whole list).
+SAC_NET_ARCH_CHOICES: tuple[tuple[int, ...], ...] = (
+    (64, 64),
+    (128, 128),
+    (256, 256),
+    (128, 256),
+    (256, 128),
+)
 
 
 TIMEZONE = "Asia/Kuala_Lumpur"

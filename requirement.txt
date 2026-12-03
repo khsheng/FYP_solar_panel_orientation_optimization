@@ -12,6 +12,7 @@ pvlib
 torch
 gymnasium
 stable-baselines3
+optuna
 PyYAML
 tqdm
 rich

@@ -175,7 +175,7 @@ def _render_irradiance_evaluation() -> None:
         f"Evaluation dataset: **{dataset}** | Held-out test split: last "
         f"{int(test_fraction * 100)}% of timestamps ({test_samples:,} samples) | "
         "Targets: DNI and DHI evaluated separately | Metrics: MAE (W/m²), "
-        "RMSE (W/m²), R² (unitless)"
+        "RMSE (W/m²), R²"
     )
     st.caption(
         "All models are loaded from their trained files and evaluated against "
@@ -245,7 +245,7 @@ def _render_irradiance_evaluation() -> None:
         for metric_key, metric_title, y_title in (
             ("mae", "MAE (W/m²)", "Mean Absolute Error (W/m²)"),
             ("rmse", "RMSE (W/m²)", "Root Mean Squared Error (W/m²)"),
-            ("r2", "R² (unitless)", "Coefficient of Determination R²"),
+            ("r2", "R²", "Coefficient of Determination R²"),
         ):
             series = {
                 "DNI": [dni[metric_key] for _, _, dni, _ in available_models],
