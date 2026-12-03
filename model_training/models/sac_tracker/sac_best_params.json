@@ -1,0 +1,26 @@
+{
+  "data_path": "C:\\FYP\\coding\\dataset\\processed\\combined\\orientation_optimisation_withoutARP_combined.csv",
+  "dni_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\irradiance_prediction_withoutARP_combined\\dni_xgb.json",
+  "dhi_model_path": "C:\\FYP\\coding\\model_training\\irradiance_prediction\\models\\irradiance_prediction_withoutARP_combined\\dhi_xgb.json",
+  "eval_fraction": 0.2,
+  "tuning_timesteps": 20000,
+  "seed": 42,
+  "best_params": {
+    "learning_rate": 0.00555856092193571,
+    "gamma": 0.9237383087650713,
+    "tau": 0.00013266887957244449,
+    "batch_size": 239,
+    "buffer_size": 16081,
+    "learning_starts": 3291,
+    "train_freq": 3,
+    "gradient_steps": 1,
+    "net_arch": [
+      256,
+      128
+    ]
+  },
+  "best_score": 445.58786853914296,
+  "best_trial_number": 19,
+  "n_trials": 20,
+  "sampler": "optuna_tpe"
+}

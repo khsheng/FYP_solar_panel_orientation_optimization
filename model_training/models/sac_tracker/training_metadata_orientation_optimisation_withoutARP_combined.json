@@ -167,19 +167,19 @@
   "test_end": "2026-07-22T17:00:00+08:00",
   "sac_hyperparameters": {
     "timesteps": 100000,
-    "learning_rate": 0.0003,
-    "buffer_size": 10000,
-    "learning_starts": 1000,
-    "batch_size": 256,
-    "tau": 0.005,
-    "gamma": 0.99,
-    "train_freq": 1,
+    "learning_rate": 0.00555856092193571,
+    "buffer_size": 16081,
+    "learning_starts": 3291,
+    "batch_size": 239,
+    "tau": 0.00013266887957244449,
+    "gamma": 0.9237383087650713,
+    "train_freq": 3,
     "gradient_steps": 1,
     "net_arch": [
       256,
-      256
+      128
     ],
     "seed": 42,
-    "tuned": false
+    "tuned": true
   }
 }
