@@ -69,6 +69,9 @@ def _render_user_inputs(user_values: dict, prefix: str, dataset_row=None) -> dic
         # Clamp dataset-sourced values to the valid input range so invalid
         # (e.g. negative or out-of-range) CLP measurements do not break the widget.
         value = float(min(max(value, vmin), vmax))
+        widget_key = f"{prefix}_{key}"
+        if dataset_row is not None:
+            widget_key = f"{widget_key}_{dataset_row.name}"
         with cols[idx % 3]:
             user_values[key] = st.number_input(
                 label,
@@ -77,7 +80,7 @@ def _render_user_inputs(user_values: dict, prefix: str, dataset_row=None) -> dic
                 max_value=float(vmax),
                 step=0.1,
                 format="%.2f",
-                key=f"{prefix}_{key}",
+                key=widget_key,
             )
     return user_values
 

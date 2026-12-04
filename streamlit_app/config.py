@@ -172,10 +172,9 @@ IRRADIANCE_STATE_COLUMNS = ("irradiance_dni", "irradiance_dhi")
 # --- Page titles ---
 PAGES = {
     "dashboard": "1. Dashboard",
-    "environmental_data": "2. Environmental Data",
-    "irradiance_prediction": "3. Irradiance Prediction",
-    "sac_optimisation": "4. Solar Panel Orientation Optimisation",
-    "performance_evaluation": "5. Performance Evaluation",
+    "irradiance_prediction": "2. Irradiance Prediction",
+    "sac_optimisation": "3. Solar Panel Orientation Optimisation",
+    "performance_evaluation": "4. Performance Evaluation",
 }
 
 IRRADIANCE_MODELS = {

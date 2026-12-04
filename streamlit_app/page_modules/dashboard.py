@@ -74,37 +74,6 @@ def render(selected_key: str = None):
     st.divider()
 
     section_header(
-        "Selected Evaluation Date",
-        "Filter the detail table and time-of-day charts by date.",
-    )
-    available_dates = sorted(trajectories["date"].unique())
-    selected_date = st.selectbox(
-        "Select date",
-        options=available_dates,
-        index=len(available_dates) - 1,
-    )
-
-    day_df = filter_by_date(trajectories, "timestamp", selected_date)
-
-    if not day_df.empty:
-        day_sac = day_df[day_df["strategy"] == "SAC"]
-        c1, c2, c3 = st.columns(3)
-        with c1:
-            st.metric(
-                "SAC Energy (Wh)",
-                f"{day_sac['dc_power_w'].sum() * interval_hours:,.0f}",
-            )
-        with c2:
-            st.metric(
-                "SAC Actuator Movement (deg)",
-                f"{day_sac['total_movement_deg'].sum():,.1f}",
-            )
-        with c3:
-            st.metric("Samples", f"{len(day_sac)}")
-
-    st.divider()
-
-    section_header(
         "Energy Generation Comparison",
         "Total DC power by tracking strategy (summed over all evaluation intervals).",
     )
@@ -165,6 +134,37 @@ def render(selected_key: str = None):
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
     )
     st.plotly_chart(fig, use_container_width=True)
+
+    st.divider()
+
+    section_header(
+        "Selected Evaluation Date",
+        "Filter the detail table and time-of-day charts by date.",
+    )
+    available_dates = sorted(trajectories["date"].unique())
+    selected_date = st.selectbox(
+        "Select date",
+        options=available_dates,
+        index=len(available_dates) - 1,
+    )
+
+    day_df = filter_by_date(trajectories, "timestamp", selected_date)
+
+    if not day_df.empty:
+        day_sac = day_df[day_df["strategy"] == "SAC"]
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            st.metric(
+                "SAC Energy (Wh)",
+                f"{day_sac['dc_power_w'].sum() * interval_hours:,.0f}",
+            )
+        with c2:
+            st.metric(
+                "SAC Actuator Movement (deg)",
+                f"{day_sac['total_movement_deg'].sum():,.1f}",
+            )
+        with c3:
+            st.metric("Samples", f"{len(day_sac)}")
 
     st.divider()
 

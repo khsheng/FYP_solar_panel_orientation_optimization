@@ -289,21 +289,6 @@ def render(selected_key: str = None):
 
     interval_hours = INTERVAL_MINUTES / 60.0
 
-    st.subheader("Select Evaluation Date")
-    available_dates = sorted(trajectories["date"].unique())
-    selected_date = st.selectbox(
-        "Date",
-        options=available_dates,
-        index=len(available_dates) - 1,
-        key="perf_date",
-    )
-
-    day_df = filter_by_date(trajectories, "timestamp", selected_date)
-
-    if day_df.empty:
-        st.info("No evaluation data for the selected date.")
-        return
-
     section_header(
         "Overall Evaluation Metrics (all 8 test days)", ""
     )
@@ -489,6 +474,22 @@ def render(selected_key: str = None):
         "Tracking Angle Comparison (Time of Day)",
         "Mean panel azimuth and tilt by time-of-day, averaged across dates.",
     )
+    
+    st.subheader("Select Evaluation Date")
+    available_dates = sorted(trajectories["date"].unique())
+    selected_date = st.selectbox(
+        "Date",
+        options=available_dates,
+        index=len(available_dates) - 1,
+        key="perf_date",
+    )
+
+    day_df = filter_by_date(trajectories, "timestamp", selected_date)
+
+    if day_df.empty:
+        st.info("No evaluation data for the selected date.")
+        return
+
     day_agg = (
         day_df.groupby(["strategy", day_df["timestamp"].dt.time], as_index=False)
         .agg(
@@ -565,7 +566,7 @@ def render(selected_key: str = None):
     st.divider()
 
     section_header(
-        "Irradiance & Power by Time of Day (Selected Date)",
+        "Irradiance & Power by Time of Day",
         "Mean GTI and DC power across strategies for the selected date.",
     )
     gti_series = {}
